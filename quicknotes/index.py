@@ -186,7 +186,7 @@ def index_note(db: sqlite3.Connection, rel: str, note: Note, mtime: int, size: i
     db.executemany("INSERT INTO links VALUES(?,?,?,?,?,?)", [
         (rel, l.line_no, l.target, l.target.lower(), l.label, l.line) for l in ex.links])
     db.execute("INSERT INTO notes_fts(rowid,path,title,body,people,tags) VALUES(?,?,?,?,?,?)",
-               (rowid, rel, note.title, note.body, " ".join(people), " ".join(tags)))
+               (rowid, rel, note.title, parser.without_status(note.body), " ".join(people), " ".join(tags)))
 
 
 # ------------------------------------------------------------------ interrogazioni

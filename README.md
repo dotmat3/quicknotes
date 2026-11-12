@@ -51,7 +51,8 @@ Esempi di domande:
 | `list_people_and_projects` | persone e progetti citati, con conteggi |
 | `create_note`, `append_to_note`, `append_to_daily_note` | scrittura, solo se glielo chiedi |
 | `set_action_status` | spunta, riapre o cambia lo stato di un'azione, e ne imposta `scheduled:` |
-| `list_projects` | progetti con stato, alias, aree e azioni aperte |
+| `list_projects` | panoramica di tutti i progetti: stato, aree, aperte, in ritardo, in attesa, fatte in 7 giorni, ultima attività, attività di 14 giorni, prossime azioni e ultima decisione |
+| `project_overview` | un progetto nel dettaglio: la panoramica più azioni per area, attese, domande, decisioni, log dei daily e note collegate |
 | `agenda` | cosa fare adesso: in ritardo, oggi, in corso, in attesa, domande, prossimi 7 giorni, da smistare |
 | `weekly_review` | i passi della Revisione settimanale e il riepilogo della settimana |
 

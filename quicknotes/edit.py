@@ -4,8 +4,39 @@ from __future__ import annotations
 
 import re
 
-from .parser import (ACTION_RE, CLOSED, DONE_RE, DUE_RE, MARK_OF_STATUS, PRIO_RE, SCHEDULED_RE, indent_width, is_fence,
-                     lines_of, mention_spans, tag_spans)
+from .parser import (ACTION_RE, CLOSED, DONE_RE, DUE_RE, MARK_OF_STATUS, PRIO_RE, SCHEDULED_RE, STATUS_END, STATUS_START,
+                     indent_width, is_fence, lines_of, mention_spans, status_span, tag_spans)
+
+def with_status_block(body: str, block: str | None) -> str:
+    """Il corpo con la sezione Stato al posto di quella che c'era. Se manca va in cima, dopo un eventuale
+    titolo `# …`; con `block` None si toglie. `block` è il Markdown da mettere tra i due commenti."""
+    lines = body.split("\n")
+    span = status_span(lines)
+    if span is not None:
+        start, end = span
+        rest = lines[end + 1:]
+        while rest and not rest[0].strip():
+            rest = rest[1:]
+        lines = lines[:start] + rest
+    if block is None:
+        return "\n".join(lines)
+    at = 0
+    if lines and lines[0].startswith("# "):
+        at = 1
+        while at < len(lines) and not lines[at].strip():
+            at += 1
+    new = [STATUS_START, *block.strip("\n").split("\n"), STATUS_END, ""]
+    if at and lines[at - 1].strip():
+        new = ["", *new]
+    return "\n".join(lines[:at] + new + lines[at:])
+
+
+def status_block_of(body: str) -> str | None:
+    """Il Markdown tra i due commenti della sezione Stato, o None."""
+    lines = body.split("\n")
+    span = status_span(lines)
+    return "\n".join(lines[span[0] + 1:span[1]]) if span else None
+
 
 _NUMBERED = re.compile(r"^\d+[.)] ")
 

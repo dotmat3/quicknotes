@@ -58,7 +58,13 @@ export async function save(id) {
     else {
       // Se cambiano i [[link]], cambiano anche le note collegate mostrate nell'intestazione.
       if (wikiLinks(text) !== wikiLinks(d.base)) d.note = await call('read_note', { id });
-      d.base = text;
+      // `disk`: il server ha tenuto la sezione Stato più recente (un hub riscritto mentre lo si modificava).
+      const saved = res.disk ?? text;
+      d.base = saved;
+      if (saved !== text && !d.dirty) {
+        d.text = saved;
+        applyToViews(id, saved);
+      }
       // Un'azione spuntata nell'editor vale crocchette: Micio lo nota al salvataggio.
       petCheck();
     }

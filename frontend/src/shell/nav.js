@@ -19,7 +19,7 @@ export function pageArg(id) {
   return id.slice(id.indexOf(':') + 1);
 }
 
-const VIEW_TITLES = { 'view:agenda': 'Agenda', 'view:calendar': 'Calendario', 'view:actions': 'Azioni', 'view:review': 'Revisione', 'view:migration': 'Migrazione', 'view:people': 'Persone', 'view:graph': 'Grafo', 'view:micio': 'Micio', 'view:help': 'Guida', settings: 'Impostazioni' };
+const VIEW_TITLES = { 'view:agenda': 'Agenda', 'view:calendar': 'Calendario', 'view:actions': 'Azioni', 'view:review': 'Revisione', 'view:projects': 'Progetti', 'view:migration': 'Migrazione', 'view:people': 'Persone', 'view:graph': 'Grafo', 'view:micio': 'Micio', 'view:help': 'Guida', settings: 'Impostazioni' };
 
 export function pageTitle(id, titles) {
   const kind = pageKind(id);
@@ -29,7 +29,7 @@ export function pageTitle(id, titles) {
   return VIEW_TITLES[id] ?? pageArg(id);
 }
 
-const VIEW_ICONS = { 'view:agenda': 'agenda', 'view:calendar': 'calendar', 'view:actions': 'actions', 'view:review': 'review', 'view:migration': 'move', 'view:people': 'person', 'view:graph': 'graph', 'view:micio': 'cat', 'view:help': 'help' };
+const VIEW_ICONS = { 'view:agenda': 'agenda', 'view:calendar': 'calendar', 'view:actions': 'actions', 'view:review': 'review', 'view:projects': 'folder', 'view:migration': 'move', 'view:people': 'person', 'view:graph': 'graph', 'view:micio': 'cat', 'view:help': 'help' };
 
 export function pageIcon(id, isDaily) {
   const kind = pageKind(id);
@@ -50,6 +50,7 @@ export function favInfo(id, todayId) {
   if (id === 'view:calendar' || id === 'view:agenda') return { icon: 'day', type: 'vista' };
   if (id === 'view:actions') return { icon: 'kanban', type: 'vista' };
   if (id === 'view:review') return { icon: 'review', type: 'vista' };
+  if (id === 'view:projects') return { icon: 'folder', type: 'vista' };
   if (id === 'view:people') return { icon: 'group', type: 'vista' };
   if (id === 'view:help') return { icon: 'help', type: 'vista' };
   if (id === 'view:micio') return { icon: 'cat', type: 'vista' };

@@ -396,7 +396,15 @@ class NoteStore:
             if note.body == body:
                 return {"status": "saved"}
             if note.body != base:
-                return {"status": "conflict", "disk": note.body}
+                # Se sul disco è cambiata solo la sezione Stato (la riscrive l'app mentre l'hub è aperto) non è un
+                # conflitto: vale il testo dell'editor, con la sezione Stato di quello sul disco.
+                if parser.without_status(note.body) != parser.without_status(base):
+                    return {"status": "conflict", "disk": note.body}
+                block = edit.status_block_of(note.body)
+                body = edit.with_status_block(body, block) if block is not None else body
+                note.body = body
+                self.save(note)
+                return {"status": "saved", "disk": body}
             note.body = body
             self.save(note)
             return {"status": "saved"}

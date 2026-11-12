@@ -18,6 +18,8 @@
         ['Azioni › N', 'Aggiunta rapida: #progetto/area, @persona, entro:venerdì, !alta. Va nella nota del progetto, sotto l’area, oppure in Da smistare; Invio aggiunge e resta aperta, Maiusc Invio chiude'],
         ['Azioni › Filtra', 'Tasto /: testo, #progetto/area, @persona, !alta, stato:attesa, entro:settimana, nota:titolo; un - davanti esclude. Filtri apre le scelte multiple; Salva vista le ricorda'],
         ['progetti/nome.md', 'Nota di progetto: type: project, status (attivo, pausa, chiuso), aliases, areas, obiettivo e ## Prossime azioni divise per ### area'],
+        ['## Stato', 'In cima alla nota di progetto la scrive QuickNotes: aperte, in ritardo, fatte in 7 giorni, aree, cosa fare adesso, ultima decisione. Si aggiorna da sola; non va modificata a mano'],
+        ['Progetti', 'Il titolo Progetti nella barra laterale apre la pagina con tutti i progetti, uno per scheda'],
         ['project: nome', 'Nel frontmatter di una nota di argomento: le sue azioni appartengono al progetto'],
         ['Migrazione', 'Per le note di prima: Ctrl K › Migra le note. Propone progetti e stati, scegli cosa applicare; prima copia la cartella'],
       ],

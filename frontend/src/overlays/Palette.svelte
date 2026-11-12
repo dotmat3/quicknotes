@@ -35,6 +35,7 @@
     ['Calendario', 'view:calendar'],
     ['Azioni', 'view:actions'],
     ['Revisione settimanale', 'view:review'],
+    ['Tutti i progetti', 'view:projects'],
     ['Migra le note (progetti e stati)', 'view:migration'],
     ['Persone', 'view:people'],
     ['Grafo', 'view:graph'],

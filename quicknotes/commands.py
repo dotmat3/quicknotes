@@ -283,6 +283,9 @@ class Commands:
     def cmd_projects(self):
         return self.store.project_rows()
 
+    def cmd_projects_overview(self):
+        return views.projects_overview(self.store, date.today())
+
     def cmd_create_project(self, name: str, aliases: list[str] | None = None, areas: list[str] | None = None):
         note = self.store.create_project(name, aliases or [], areas or [])
         self.shell.emit("index-updated", 1)

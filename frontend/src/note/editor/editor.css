@@ -22,6 +22,10 @@
 .cm-inline-code { font-family: 'Geist Mono', monospace; font-size: 13px; background: var(--hover); border-radius: 4px; padding: 1px 5px; }
 .cm-codeblock { font-family: 'Geist Mono', monospace; font-size: 13px; background: var(--raised); padding: 0 12px !important; }
 .cm-fence-mark { color: var(--faint); }
+/* La sezione Stato scritta dall'app in cima agli hub. */
+.cm-status { background: var(--card); border-left: 1px solid var(--border); border-right: 1px solid var(--border); padding-left: 14px !important; padding-right: 14px !important; }
+.cm-status-first { border-top: 1px solid var(--border); border-radius: 10px 10px 0 0; }
+.cm-status-last { border-bottom: 1px solid var(--border); border-radius: 0 0 10px 10px; }
 .cm-link, .cm-wiki { color: var(--accent); }
 .cm-link { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .cm-wiki { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }

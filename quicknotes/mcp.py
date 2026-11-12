@@ -32,7 +32,8 @@ def instructions() -> str:
         "Strategia consigliata: usa search_notes o list_notes per trovare le note pertinenti,\n"
         "poi read_note per leggerle per intero prima di rispondere, citando titolo e data.\n"
         "Per azioni e decisioni usa list_action_items e list_decisions; per cosa fare oggi agenda; per la\n"
-        "pulizia del venerdì weekly_review; per i progetti list_projects. Le date sono ISO.\n"
+        "pulizia del venerdì weekly_review; per i progetti list_projects (panoramica) e project_overview (un\n"
+        "progetto nel dettaglio). Le note hub hanno in cima una sezione Stato scritta dall'app. Le date sono ISO.\n"
         f"Oggi: {date.today().isoformat()}. Scrivi nelle note solo se l'utente lo chiede."
     )
 
@@ -118,8 +119,11 @@ TOOLS = [
                              "scheduled": _text("Giorno in cui farla, AAAA-MM-GG; vuoto per toglierlo")},
                             ["note_id", "action_text"])},
     {"name": "list_projects",
-     "description": "I progetti (note con type: project): chiave, titolo, stato, alias, aree, id della nota e azioni aperte per area.",
+     "description": "Panoramica di tutti i progetti (note con type: project), anche in pausa o chiusi: chiave, titolo, stato, alias, aree, id della nota hub; azioni aperte, in ritardo, in attesa, domande, fatte negli ultimi 7 giorni, aperte per area, ultima attività, attività degli ultimi 14 giorni (dal più vecchio a oggi), le prossime azioni da fare e l'ultima decisione.",
      "inputSchema": _schema({})},
+    {"name": "project_overview",
+     "description": "Tutto su un progetto: la panoramica di list_projects più le azioni aperte per area, quelle in attesa, le domande, le decisioni recenti, il log dei daily degli ultimi 14 giorni e le note collegate. Usalo per «come va il progetto X?» prima di leggere le singole note.",
+     "inputSchema": _schema({"project": _text("Progetto: chiave, titolo o alias")}, ["project"])},
     {"name": "agenda",
      "description": "Cosa fare adesso: azioni in ritardo, di oggi (scadenza o scheduled:), in corso, in attesa per persona, domande, prossimi 7 giorni, da smistare. Senza i progetti in pausa, a meno di include_paused o di un progetto scelto.",
      "inputSchema": _schema({"date": _text("Giorno, AAAA-MM-GG; di default oggi"),
@@ -273,7 +277,9 @@ def call_tool(store: NoteStore, name: str, args: dict):
         return store.set_action_status(_req(args, "note_id"), _req(args, "action_text"),
                                        date.today() if done or status else None, status=status, **extra)
     if name == "list_projects":
-        return store.project_rows()
+        return views.projects_overview(store, date.today())
+    if name == "project_overview":
+        return views.project_overview(store, _req(args, "project"), date.today())
     if name == "agenda":
         given = _opt(args, "date")
         return views.agenda(store, _parse_day(given) if given else date.today(), _opt(args, "project"),

@@ -5,10 +5,10 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
-from . import dates, parser
+from . import dates, edit, parser
 from .index import Filter
 from .projects import HIDDEN_STATUSES
-from .store import NoteStore
+from .store import NoteStore, QuickNotesError
 
 # Le azioni fatte senza data di completamento possono diventare centinaia: se ne mostrano poche.
 UNDATED_DONE_LIMIT = 30
@@ -388,6 +388,133 @@ def project_page(store: NoteStore, slug: str, today: date) -> dict:
         "notes": [_note_ref(n) for n in notes[:30]],
         "log": store.logs(p.key, dates.iso(today - timedelta(days=14))),
     }
+
+
+ACTIVITY_DAYS = 14  # i giorni dell'attività di un progetto, giorno per giorno
+NEXT_COUNT = 3  # le azioni da fare per prime, nel riepilogo
+
+
+def _summary(store: NoteStore, p: dict, rows: list[dict], today: date) -> dict:
+    """Il riepilogo di un progetto: lo stesso nella pagina Progetti, nella sezione Stato dell'hub e via MCP.
+    Le azioni aperte sono quelle di primo livello, come nella vista Progetto; le fatte contano anche le figlie."""
+    keys = {(r["note_id"], r["line"]) for r in rows}
+    top = [r for r in rows if r["parent_line"] is None or (r["note_id"], r["parent_line"]) not in keys]
+    open_ = [r for r in top if not _closed(r)]
+    iso_today = dates.iso(today)
+    late = [r for r in open_ if r["due"] and r["due"] < iso_today]
+    first = dates.iso(today - timedelta(days=ACTIVITY_DAYS - 1))
+    week = dates.iso(today - timedelta(days=6))
+    done = [r for r in rows if r["status"] == "done" and r["done_on"]]
+    logs = store.logs(p["key"], first)
+    activity = [0] * ACTIVITY_DAYS
+    for day in [r["done_on"] for r in done] + [l["date"] for l in logs]:
+        if day and first <= day[:10] <= iso_today:
+            activity[(dates.parse_day(day[:10]) - today).days + ACTIVITY_DAYS - 1] += 1
+    by_area: dict[str, int] = {a: 0 for a in p["areas"]}
+    for r in open_:
+        by_area[r["area"] or ""] = by_area.get(r["area"] or "", 0) + 1
+    by_area = {a: n for a, n in by_area.items() if n or a in p["areas"]}
+    hub = p["note_id"]
+    notes = [n for n in store.list_notes(Filter(project=p["key"]), 10) if n["id"] != hub and n["type"] != "archivio"]
+    last = max([r["done_on"][:10] for r in done] + [l["date"][:10] for l in logs if l["date"]]
+               + [n["date"][:10] for n in notes if n["date"]], default=None)
+
+    def order(r):
+        return (not (r["due"] and r["due"] < iso_today), r["status"] != "doing",
+                min(d for d in (r["due"], r["scheduled"], "9999-99-99") if d))
+    ready = sorted((r for r in open_ if r["status"] in ("todo", "doing")), key=order)[:NEXT_COUNT]
+    decision = store.decisions(Filter(project=p["key"]), "", 1)
+    return {
+        "key": p["key"], "title": p["title"], "status": p["status"], "aliases": p["aliases"], "areas": p["areas"],
+        "hub_id": hub, "path": p["path"],
+        "open": len(open_), "late": len(late),
+        "waiting": sum(1 for r in open_ if r["status"] == "waiting"),
+        "questions": sum(1 for r in open_ if r["status"] == "question"),
+        "done_week": sum(1 for r in done if r["done_on"][:10] >= week),
+        "open_by_area": by_area, "last_activity": last, "activity": activity,
+        "next": [{"text": parser.action_display_text(r["text"]), "area": r["area"], "status": r["status"],
+                  "due": r["due"], "scheduled": r["scheduled"], "late": bool(r["due"] and r["due"] < iso_today),
+                  "note_id": r["note_id"], "note_title": r["note_title"], "line": r["line"]} for r in ready],
+        "last_decision": _decision_ref(decision[0]) if decision else None,
+    }
+
+
+def projects_overview(store: NoteStore, today: date) -> list[dict]:
+    """Il riepilogo di tutti i progetti, anche in pausa o chiusi, in ordine di titolo."""
+    rows = store.actions(status="all", include_paused=True)
+    by_project: dict[str, list[dict]] = {}
+    for r in rows:
+        if r["project"]:
+            by_project.setdefault(r["project"], []).append(r)
+    return [_summary(store, p, by_project.get(p["key"], []), today) for p in store.project_rows()]
+
+
+def project_overview(store: NoteStore, slug: str, today: date) -> dict:
+    """Tutto su un progetto: il riepilogo più azioni per area, attese, domande, decisioni, log e note."""
+    page = project_page(store, slug, today)
+    row = next(p for p in store.project_rows() if p["key"] == page["key"])
+    rows = [r for r in store.actions(status="all", project=page["key"], include_paused=True) if r["project"] == page["key"]]
+    summary = _summary(store, row, rows, today)
+    # Dove i nomi coincidono vale il dettaglio: `waiting` e `questions` sono gli elenchi, non i conteggi.
+    return {**summary, **page}
+
+
+def _day(iso: str | None) -> str:
+    return f"{iso[8:10]}/{iso[5:7]}/{iso[:4]}" if iso else ""
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def status_markdown(s: dict) -> str:
+    """La sezione Stato dell'hub. Solo date assolute: il testo cambia quando cambiano i dati, non ogni giorno."""
+    counts = [f"**{_plural(s['open'], 'aperta', 'aperte')}**"]
+    if s["late"]:
+        counts.append(f"{s['late']} in ritardo")
+    if s["waiting"]:
+        counts.append(f"{s['waiting']} in attesa")
+    if s["questions"]:
+        counts.append(_plural(s["questions"], "domanda", "domande"))
+    counts.append(f"{_plural(s['done_week'], 'fatta', 'fatte')} negli ultimi 7 giorni")
+    out = ["## Stato", "", "_Scritta da QuickNotes: si aggiorna da sola, le modifiche a mano vengono sovrascritte._", "",
+           "- " + " · ".join(counts)]
+    if s["open_by_area"]:
+        out.append("- Aree: " + " · ".join(f"{a or 'senza area'} {n}" for a, n in s["open_by_area"].items()))
+    if s["last_activity"]:
+        out.append(f"- Ultima attività: {_day(s['last_activity'])}")
+    if s["next"]:
+        out += ["", "**Da fare adesso**", ""]
+        for n, a in enumerate(s["next"], 1):
+            when = (f"scaduta il {_day(a['due'])}" if a["late"] else f"entro il {_day(a['due'])}" if a["due"]
+                    else f"pianificata il {_day(a['scheduled'])}" if a["scheduled"] else "")
+            extra = " · ".join(x for x in (a["area"], "in corso" if a["status"] == "doing" else "", when) if x)
+            out.append(f"{n}. {a['text']}" + (f" · {extra}" if extra else ""))
+    if s["last_decision"]:
+        d = s["last_decision"]
+        out += ["", f"**Ultima decisione** ({_day(d['date'][:10]) if d['date'] else 'senza data'}): {d['text']}"]
+    return "\n".join(out)
+
+
+def refresh_status_sections(store: NoteStore, today: date) -> list[str]:
+    """Riscrive la sezione Stato degli hub il cui riepilogo è cambiato e restituisce i loro id. Chiamata dopo
+    ogni aggiornamento dell'indice: la seconda volta non trova nulla da cambiare, quindi non gira in tondo."""
+    changed = []
+    for s in projects_overview(store, today):
+        if not s["hub_id"]:
+            continue
+        block = status_markdown(s)
+        with store.edit_lock:
+            try:
+                note = store.read(s["hub_id"])
+            except QuickNotesError:
+                continue
+            if edit.status_block_of(note.body) == block:
+                continue
+            note.body = edit.with_status_block(note.body, block)
+            store.save(note)
+        changed.append(note.id)
+    return changed
 
 
 def _dup_key(text: str) -> str:

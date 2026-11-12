@@ -60,7 +60,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(init["result"]["serverInfo"]["name"], "quicknotes")
         c.write({"jsonrpc": "2.0", "method": "notifications/initialized"})
         self.assertEqual(c.send("ping", {})["result"], {})
-        self.assertEqual(len(c.send("tools/list", {})["result"]["tools"]), 15)
+        self.assertEqual(len(c.send("tools/list", {})["result"]["tools"]), 16)
 
         created = c.call("create_note", {"title": "Riepilogo budget",
                                          "content": "- [ ] @Marco manda il foglio due:2026-11-06\n- Tre tranche !decisione\n",
@@ -100,6 +100,10 @@ class Mcp(unittest.TestCase):
                                                                    "# Varie\n- [ ] Comprare il caffè #casa\n"})
         projects = c.call("list_projects", {})
         self.assertEqual([(p["key"], p["status"], p["open"]) for p in projects], [("ekm", "pausa", 2)])
+        self.assertEqual((projects[0]["questions"], projects[0]["open_by_area"]), (1, {"parser": 1, "": 1}))
+        ov = c.call("project_overview", {"project": "EKM"})
+        self.assertEqual((ov["key"], ov["open"], len(ov["questions"]), ov["hub_id"]), ("ekm", 2, 1, "ekm"),
+                         "il riepilogo più il dettaglio della vista Progetto")
         self.assertEqual([a["text"] for a in c.call("list_action_items", {})], ["Comprare il caffè #casa"],
                          "senza i progetti in pausa")
         self.assertEqual(len(c.call("list_action_items", {"include_paused": True})), 3)

@@ -27,7 +27,7 @@ from multiprocessing.connection import Client, Listener
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import dates, system
+from . import dates, system, views
 from .commands import Commands
 from .config import Config, config_dir
 from .store import NoteStore
@@ -255,6 +255,10 @@ class Shell:
         self.quitting = False
         self.started = time.perf_counter()
         self.hotkey_errors: list[str] = []
+        # La sezione Stato degli hub: si ricalcola poco dopo ogni aggiornamento dell'indice e al cambio di giorno.
+        self.status_timer: threading.Timer | None = None
+        self.status_lock = threading.Lock()
+        self.status_day = date.today()
 
     # ---- dati per la pagina
     def today_info(self) -> dict:
@@ -274,6 +278,8 @@ class Shell:
     def emit(self, event: str, payload=None, window=None) -> None:
         """Un evento alla pagina principale, o alla finestra indicata. Mai dal thread della finestra:
         `run_js` aspetta una risposta che solo quel thread può dare."""
+        if event == "index-updated" and window is None:
+            self.schedule_status()
         target = window or self.window
         if target is None or self.quitting:
             return
@@ -282,6 +288,31 @@ class Shell:
             target.run_js(js)
         except Exception:  # noqa: BLE001 - finestra in chiusura o non ancora caricata
             self.log.debug("evento %s non consegnato", event, exc_info=True)
+
+    def schedule_status(self, delay: float = 1.5) -> None:
+        """Una raffica di modifiche produce un solo ricalcolo, quando la raffica è finita."""
+        if self.quitting:
+            return
+        with self.status_lock:
+            if self.status_timer is not None:
+                self.status_timer.cancel()
+            self.status_timer = threading.Timer(delay, self._refresh_status)
+            self.status_timer.daemon = True
+            self.status_timer.start()
+
+    def _refresh_status(self) -> None:
+        """Riscrive le sezioni Stato cambiate. L'evento index-updated che segue ne programma un altro, che non
+        trova più nulla da cambiare."""
+        if self.quitting:
+            return
+        try:
+            ids = views.refresh_status_sections(self.store, date.today())
+        except Exception:  # noqa: BLE001 - un hub illeggibile non deve fermare l'app
+            self.log.exception("aggiornamento delle sezioni Stato")
+            return
+        if ids:
+            self.emit("note-changed", ids)
+            self.emit("index-updated", len(ids))
 
     def window_theme(self) -> tuple[str, bool]:
         """(colore di sfondo, scuro) del tema scelto, come resolveTheme nella pagina."""
@@ -551,6 +582,7 @@ class Shell:
         qualcosa cambia nella cartella delle note; si aspetta che la raffica finisca e si allinea una volta sola.
         Le scritture dell'app aggiornano già l'indice, quindi lì l'allineamento non trova nulla."""
         changed = self._refresh()
+        self.schedule_status()
         self.log.info("indice allineato in %.2f s: %d note cambiate", time.perf_counter() - self.started, len(changed))
         trace("indice allineato")
         handle = None
@@ -576,6 +608,10 @@ class Shell:
                 break
             # Anche senza avvisi, ogni 10 secondi: alcune cartelle di rete non li mandano.
             self._refresh()
+            # A mezzanotte cambiano le azioni in ritardo: le sezioni Stato vanno ricalcolate.
+            if date.today() != self.status_day:
+                self.status_day = date.today()
+                self.schedule_status()
         if handle is not None:
             kernel32.FindCloseChangeNotification(ctypes.c_void_p(handle))
 
