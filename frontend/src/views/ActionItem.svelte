@@ -1,5 +1,5 @@
 <script>
-  import { app, tagColor } from '../state/app.svelte.js';
+  import { app, hideToast, tagColor } from '../state/app.svelte.js';
   import { openAt } from '../state/layout.svelte.js';
   import { call } from '../api.js';
   import { completeAll, loadBoard, setDone, setScheduled, setStatus } from '../state/actions.svelte.js';
@@ -34,6 +34,8 @@
   async function toggleSub(s) {
     if (docs[item.note_id]) await save(item.note_id);
     await call('set_action_done', { noteId: item.note_id, line: s.line, text: s.raw, done: !(s.closed ?? s.done) });
+    // L'annullamento in sospeso ora tocca questa sotto-azione: l'avviso di prima non direbbe il vero.
+    if (app.toastUndo) hideToast();
     await onExternalChange([item.note_id]);
     warn = false;
     await loadBoard();
@@ -77,7 +79,7 @@
   const openNote = () => openAt(`note:${item.note_id}`, item.line, app.titles[`note:${item.note_id}`] ?? item.note_title);
 </script>
 
-<div class="act" class:card class:faded={card && closed} class:stale={item.stale}>
+<div class="act" class:card class:faded={card && closed}>
   <div class="head">
     <StatusBox {status} label={item.text} onclick={toggle} oncontextmenu={statusMenu} />
     <div class="main">
@@ -93,7 +95,7 @@
             <button class="chip prio-{prio[0]}" aria-label={aria(`Priorità ${prio[0]}`)} aria-haspopup="dialog" aria-expanded={popKey === key('priority')} onclick={(e) => pop(e, item, 'priority', 0)}>{prio[2]} {prio[1]}</button>
           {/if}
           {#if status === 'waiting'}
-            <button class="chip" style="color:var(--person)" title="Stato: in attesa" aria-label={aria(`Stato ${statusLabel(status)}`)} aria-haspopup="dialog" aria-expanded={popKey === key('status')} onclick={(e) => pop(e, item, 'status', 0)}>in attesa{item.waiting_days ? ` · ${item.waiting_days} gg` : ''}</button>
+            <button class="chip" style="color:var(--person)" title="Stato: in attesa" aria-label={aria(`Stato ${statusLabel(status)}`)} aria-haspopup="dialog" aria-expanded={popKey === key('status')} onclick={(e) => pop(e, item, 'status', 0)}>in attesa{#if item.waiting_days}&nbsp;·&nbsp;<span style={item.stale ? 'color:var(--late)' : ''} title={item.stale ? 'Ferma da più di una settimana' : undefined}>{item.waiting_days} gg</span>{/if}</button>
           {/if}
           {#if item.scheduled_label}
             <button class="chip mono" class:neutral={!item.since_days} style={schedLook} title="Il giorno in cui farla (scheduled:)" aria-label={aria(`Da fare ${item.scheduled_label}`)} aria-haspopup="dialog" aria-expanded={popKey === key('scheduled')} onclick={(e) => pop(e, item, 'scheduled', 0)}><Icon name="clock" size={11} />{`${item.scheduled_label}${item.since_days ? ` · da ${item.since_days} gg` : ''}`}</button>
@@ -156,6 +158,7 @@
   {#if !closed}
     {#if !quick}
       <div class="tools">
+        <button class="q icon" aria-label={aria('Rimanda')} title="Rimanda a un altro giorno" aria-haspopup="dialog" aria-expanded={popKey === key('postpone')} onclick={(e) => pop(e, item, 'postpone', 0)}><Icon name="clock" size={13} /></button>
         <!-- Un solo pulsante per priorità, stato, date, persone, etichetta, progetto e descrizione. -->
         <button class="q icon" aria-label={aria('Dettagli: priorità, stato, scadenza…')} title="Priorità, stato, scadenza, persona, etichetta, progetto, descrizione" aria-haspopup="dialog" aria-expanded={popKey === key('add')} onclick={(e) => pop(e, item, 'add', 0)}><Icon name="plus" size={13} /></button>
       </div>
@@ -177,7 +180,6 @@
 <style>
   .act { position: relative; padding: 10px 14px; }
   .act.card { padding: 9px 12px; border-radius: 10px; background: var(--raised); border: 1px solid var(--border2); }
-  .act.stale { box-shadow: inset 3px 0 0 var(--late); }
   .faded { opacity: 0.75; }
   .head { display: flex; gap: 12px; align-items: flex-start; }
   .card .head { gap: 10px; }
@@ -203,7 +205,7 @@
   @media (hover: none) {
     .tools { position: static; width: fit-content; margin: 6px 0 0 30px; opacity: 1; }
   }
-  .q { display: flex; align-items: center; height: 22px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 11.5px; }
+  .q { display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 11.5px; }
   .q.icon { width: 22px; padding: 0; justify-content: center; }
   .q:hover, .q[aria-expanded='true'] { background: var(--hover); color: var(--text); }
   .subs { margin-top: 6px; }

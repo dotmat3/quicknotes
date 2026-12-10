@@ -130,6 +130,7 @@ Tre esempi che attraversano tutti gli strati. I dettagli di ciascuno sono nelle 
 2. Il comando (`set_action_done`, `set_action_status`, `move_action`…) riceve nota, riga e testo della riga. Lo store controlla che la riga contenga ancora quel testo, la riscrive con le funzioni pure di `edit` e aggiorna l'indice. I comandi che toccano più note emettono `index-updated`.
 3. Se la nota è aperta in una scheda, il testo nuovo arriva all'editor come differenza (`onExternalChange`): la modifica resta annullabile con Ctrl Z.
 4. La pagina ricarica la bacheca e i contatori, e Micio riconta.
+5. L'avviso che racconta la modifica ha Annulla (e Ctrl Z fuori dai campi di testo). `Commands.dispatch` esegue i comandi in `UNDOABLE` dentro `store.journal()`, che per ogni file scritto ricorda il testo di prima e quello di dopo; `undo` rimette il testo di prima solo se il file è ancora quello di dopo. Si annulla solo l'ultima modifica, una volta.
 
 **3. Una modifica fuori dall'app** (Claude via MCP, Obsidian, una sincronizzazione).
 

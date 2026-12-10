@@ -21,13 +21,19 @@ const until = async (fn, ms = 4000) => {
 
 export default async function (page, { notes }) {
   await page.waitForSelector('.cm-content');
+  // Raggruppa è un menu: si apre, si sceglie la voce.
+  const groupBy = async (label) => {
+    await page.getByRole('button', { name: /^Raggruppa/ }).click();
+    await page.getByRole('menuitemradio', { name: label, exact: true }).click();
+    await page.waitForTimeout(200);
+  };
   const daily = join(notes, files(notes).find((f) => f.endsWith('-giornata.md')));
   const dailyText = () => readFileSync(daily, 'utf8');
   // La nota Da smistare nasce con la prima azione aggiunta senza progetto.
   const inboxText = () => { try { return readFileSync(join(notes, 'da-smistare.md'), 'utf8'); } catch { return ''; } };
 
   await page.getByRole('button', { name: 'Azioni', exact: false }).first().click();
-  await page.getByRole('radio', { name: 'Scadenza' }).click();
+  await groupBy('Scadenza');
   const late = page.getByRole('region', { name: 'In ritardo' });
   await late.locator('.act').first().waitFor();
   const lateTexts = () => late.locator('.act .text').allInnerTexts();
@@ -48,7 +54,7 @@ export default async function (page, { notes }) {
   assert(!(await marco.locator('.text').innerText()).includes('prio:'), 'nel testo della scheda non compare prio:');
 
   // Raggruppata per priorità, il + di una colonna crea l'azione con quella priorità.
-  await page.getByRole('radio', { name: 'Priorità' }).click();
+  await groupBy('Priorità');
   assert((await page.getByRole('region', { name: '↑ Alta' }).locator('.act .text').allInnerTexts()).some((t) => t.startsWith('Richiamare')), 'raggruppando per priorità la scheda sta nella colonna Alta');
   await page.getByRole('button', { name: 'Aggiungi a → Media' }).click();
   await page.keyboard.type('Ordinare i toner');
@@ -63,7 +69,7 @@ export default async function (page, { notes }) {
   await toner.getByRole('button', { name: /Priorità media/ }).click();
   await page.getByRole('dialog', { name: 'Priorità' }).getByRole('button', { name: 'Nessuna' }).click();
   assert(await until(() => inboxText().includes('- [ ] Ordinare i toner\n')), 'Nessuna toglie prio: dal file');
-  await page.getByRole('radio', { name: 'Scadenza' }).click();
+  await groupBy('Scadenza');
 
   // Nell'editor: prio:alta diventa un'etichetta colorata e prio: propone i valori.
   await page.locator('.tab-main', { hasText: 'Oggi ·' }).click();

@@ -1,12 +1,15 @@
 """I sei stati delle azioni e `scheduled:`: lettura, scrittura, conteggi."""
 
+import logging
 import tempfile
+import types
 import unittest
 from datetime import date
 from pathlib import Path
 
-from quicknotes import dates, edit, parser
-from quicknotes.store import NoteStore, StaleLine
+from quicknotes import dates, edit, parser, views
+from quicknotes.commands import Commands
+from quicknotes.store import NoteStore, QuickNotesError, StaleLine
 
 
 def d(s: str) -> date:
@@ -112,3 +115,77 @@ class Archivio(unittest.TestCase):
         self.assertFalse(self.store.set_action_status("2026-11-10-giornata", "Laura", None)["done"])
         r = self.store.set_action_status("2026-11-10-giornata", "Laura", None, status="waiting", scheduled="2026-11-11")
         self.assertEqual((r["status"], r["text"]), ("waiting", "- [w] Chiamare Laura scheduled:2026-11-11"))
+
+
+class Annulla(unittest.TestCase):
+    """L'ultima modifica fatta da una vista si annulla rimettendo i file com'erano, se nessuno li ha toccati."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.store = NoteStore(self.dir)
+        shell = types.SimpleNamespace(store=self.store, config=None, emit=lambda *a, **k: None, log=logging.getLogger("prova"))
+        self.cmd = Commands(shell)
+
+    def tearDown(self):
+        self.store.close()
+        self.tmp.cleanup()
+
+    def write(self, rel: str, text: str) -> Path:
+        path = self.dir / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="")
+        self.store.refresh()
+        return path
+
+    def test_annulla_rimette_il_file_identico(self):
+        original = "---\r\ntitle: Giornata\r\n---\r\n- [ ] Rilanciare dedup due:2026-11-14\r\n"
+        path = self.write("2026/11/2026-11-10-giornata.md", original)
+        with self.store.journal() as entries:
+            self.store.set_action_state("2026-11-10-giornata", 1, "Rilanciare dedup due:2026-11-14", "done", d("2026-11-10"))
+        self.assertIn("[x]", path.read_text(encoding="utf-8"))
+        self.assertEqual(self.store.undo(entries), ["2026-11-10-giornata"])
+        self.assertEqual(path.read_bytes(), original.encode("utf-8"), "stessi byte, a capo di Windows compresi")
+        self.assertEqual(self.store.actions()[0]["status"], "todo", "e l'indice segue")
+
+    def test_non_annulla_se_la_nota_e_cambiata_dopo(self):
+        path = self.write("2026/11/2026-11-10-giornata.md", "- [ ] A\n")
+        with self.store.journal() as entries:
+            self.store.set_action_state("2026-11-10-giornata", 1, "A", "doing", d("2026-11-10"))
+        self.write("2026/11/2026-11-10-giornata.md", "- [/] A\n- [ ] B scritta dopo\n")
+        with self.assertRaises(QuickNotesError):
+            self.store.undo(entries)
+        self.assertIn("B scritta dopo", path.read_text(encoding="utf-8"), "il file resta com'è")
+
+    def test_annulla_uno_spostamento_su_due_note(self):
+        src = self.write("2026/11/2026-11-10-giornata.md", "- [ ] Valutare MinHash\n- Lanciato il job\n")
+        dst = self.write("progetti/dedup.md", "# Dedup\n")
+        before = (src.read_text(encoding="utf-8"), dst.read_text(encoding="utf-8"))
+        r = self.cmd.dispatch("move_action", {"noteId": "2026-11-10-giornata", "line": 1, "text": "Valutare MinHash", "target": "dedup"})
+        self.assertIn("ok", r, r)
+        self.assertNotEqual(src.read_text(encoding="utf-8"), before[0])
+        r = self.cmd.dispatch("undo", {})
+        self.assertEqual(sorted(r["ok"]["ids"]), ["2026-11-10-giornata", "dedup"])
+        self.assertEqual((src.read_text(encoding="utf-8"), dst.read_text(encoding="utf-8")), before)
+        self.assertEqual(self.cmd.dispatch("undo", {}), {"err": "Niente da annullare"}, "si annulla una volta sola")
+
+    def test_solo_i_comandi_delle_azioni_si_annullano(self):
+        self.write("2026/11/2026-11-10-giornata.md", "- [ ] A\n")
+        self.cmd.dispatch("set_scheduled", {"noteId": "2026-11-10-giornata", "line": 1, "text": "A", "value": "2026-11-12"})
+        self.assertIn("scheduled:2026-11-12", self.store.actions()[0]["text"])
+        self.cmd.dispatch("undo", {})
+        self.assertEqual(self.store.actions()[0]["text"], "A")
+
+
+class AttesaNellaBacheca(unittest.TestCase):
+    def test_giorni_di_attesa_e_attesa_ferma(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = NoteStore(Path(tmp))
+            path = Path(tmp) / "2026/11/2026-11-01-giornata.md"
+            path.parent.mkdir(parents=True)
+            path.write_text("- [w] Conferma GPU @marco\n- [w] Feedback @giulia\n", encoding="utf-8")
+            store.refresh()
+            items = views.action_board(store, d("2026-11-10"))["items"]
+            store.close()
+        self.assertEqual({(i["waiting_days"], i["stale"]) for i in items}, {(9, True)},
+                         "nella bacheca di Azioni i giorni d'attesa ci sono, e oltre una settimana l'attesa è ferma")

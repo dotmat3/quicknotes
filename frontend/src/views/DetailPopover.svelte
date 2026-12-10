@@ -33,6 +33,20 @@
     ['Nessuna', null],
   ];
 
+  // Rimanda: sposta la data che decide quando farla. Con la sola scadenza si sposta quella, altrimenti `scheduled:`.
+  const postponeField = untrack(() => (item.due && !item.scheduled ? 'due' : 'scheduled'));
+  const toMonday = ((8 - new Date().getDay()) % 7) || 7;
+  const postponeOpts = [
+    ['Oggi', plus(0)],
+    ['Domani', plus(1)],
+    ['Lunedì', plus(toMonday)],
+    ['Fra una settimana', plus(7)],
+  ];
+  const weekday = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
+  };
+
   // Sposta nel progetto: prima il progetto, poi l'area.
   let projects = $state([]);
   let chosen = $state(null);
@@ -64,6 +78,10 @@
     if (field === 'status') setStatus(item, value);
     else if (field === 'priority') setField(item, 'priority', value);
     else if (kind === 'scheduled') setScheduled(item, value);
+    else if (kind === 'postpone') {
+      if (postponeField === 'due') setField(item, 'due', value);
+      else setScheduled(item, value);
+    }
     else if (kind === 'move') moveAction(item, chosen.key, value);
     else setField(item, kind, value, kind === 'person' ? index : undefined);
     close();
@@ -117,7 +135,7 @@
     ['move', 'folder', 'Sposta nel progetto', item.project ? `${item.project}${item.area ? `/${item.area}` : ''}` : ''],
     ['description', 'pen', 'Descrizione', item.description ? 'c’è' : ''],
   ]);
-  const titles = { add: 'Dettagli', due: 'Scadenza', scheduled: 'Quando farla', person: 'Persona', tag: 'Etichetta', priority: 'Priorità', description: 'Descrizione', status: 'Stato', move: 'Sposta nel progetto' };
+  const titles = { postpone: 'Rimanda', add: 'Dettagli', due: 'Scadenza', scheduled: 'Quando farla', person: 'Persona', tag: 'Etichetta', priority: 'Priorità', description: 'Descrizione', status: 'Stato', move: 'Sposta nel progetto' };
 </script>
 
 <button class="backdrop" aria-label="Chiudi" onclick={kind === 'description' ? saveDesc : close}></button>
@@ -159,6 +177,16 @@
         <StatusBox small status={value} label={label} /><span class="grow">{label}</span><span class="mono meta">[{mark}]</span>
       </button>
     {/each}
+  {:else if kind === 'postpone'}
+    {@const cur = item[postponeField]}
+    {#each postponeOpts as [label, value] (label)}
+      <button class="opt" class:on={cur === value} onclick={() => pick(value)}>
+        <span class="grow">{label}</span><span class="mono meta">{weekday(value)}</span>
+      </button>
+    {/each}
+    <label class="date">Altro giorno<input type="date" value={cur ?? ''} onchange={(e) => e.target.value && pick(e.target.value)} /></label>
+    {#if cur}<button class="link" onclick={() => pick(null)}>Togli {postponeField === 'due' ? 'la scadenza' : 'il giorno pianificato'}</button>{/if}
+    <div class="hint">{postponeField === 'due' ? 'Sposta la scadenza (due:).' : 'Il giorno in cui farla (scheduled:). La scadenza resta.'}</div>
   {:else if kind === 'due' || kind === 'scheduled'}
     {@const cur = kind === 'due' ? item.due : item.scheduled}
     {#each dueOpts as [label, value] (label)}

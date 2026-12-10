@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import threading
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -166,6 +167,9 @@ class NoteStore:
         self._read_lock = threading.Lock()
         # Leggi, cambia, scrivi: due modifiche alla stessa nota non si incrociano.
         self.edit_lock = threading.RLock()
+        # Il registro delle modifiche annullabili: per thread, così una scrittura da un altro thread (server MCP,
+        # cattura) non finisce nell'annullamento di un comando della pagina.
+        self._journal = threading.local()
         self._closed = False
 
     def close(self) -> None:
@@ -302,8 +306,39 @@ class NoteStore:
     def _read_path(self, path: Path) -> Note:
         return Note(path, read_text(path), _mtime_ms(path.stat()))
 
+    @contextmanager
+    def journal(self):
+        """Raccoglie, per ogni file scritto dentro il blocco, il testo di prima e quello di dopo: serve ad annullare
+        un comando con `undo`. Fuori dal blocco `save` non registra nulla."""
+        entries: dict[Path, list[str | None]] = {}
+        self._journal.entries = entries
+        try:
+            yield entries
+        finally:
+            self._journal.entries = None
+
+    def undo(self, entries: dict[Path, list[str | None]]) -> list[str]:
+        """Rimette i file com'erano prima del blocco registrato da `journal`, solo se nessuno li ha cambiati dopo.
+        Restituisce gli id delle note toccate."""
+        with self.edit_lock:
+            for path, (_, after) in entries.items():
+                now = read_text(path) if path.exists() else None
+                if now != after:
+                    raise QuickNotesError(f"{path.stem} è cambiata dopo la modifica: non si può più annullare")
+            for path, (before, _) in entries.items():
+                if before is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    self.save(Note(path, before))
+            if any(before is None for before, _ in entries.values()):
+                self.refresh()
+        return [path.stem for path in entries]
+
     def save(self, note: Note) -> None:
         """Scrive la nota su disco in modo atomico e aggiorna l'indice."""
+        entries = getattr(self._journal, "entries", None)
+        if entries is not None and note.path not in entries:
+            entries[note.path] = [read_text(note.path) if note.path.exists() else None, None]
         note.path.parent.mkdir(parents=True, exist_ok=True)
         rel = self.rel(note.path)
         tmp = note.path.with_name(f".tmp-{os.getpid()}-{note.id}.md")
@@ -316,6 +351,8 @@ class NoteStore:
         except OSError:
             tmp.unlink(missing_ok=True)
             raise
+        if entries is not None:
+            entries[note.path][1] = note.text()
         st = note.path.stat()
         with self._write_lock:
             if self._closed:

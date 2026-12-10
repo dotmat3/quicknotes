@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { call, listen } from './api.js';
-  import { app, holdToast, refreshCounts, savePrefs, showToast } from './state/app.svelte.js';
+  import { app, hideToast, holdToast, refreshCounts, savePrefs, showToast } from './state/app.svelte.js';
   import { canRename, onExternalChange, saveAll } from './state/documents.svelte.js';
   import Confirm from './overlays/Confirm.svelte';
   import { closeTabs, focused, goBack, goForward, openPage, reopen, splitTo, canSide } from './state/layout.svelte.js';
@@ -98,7 +98,11 @@
   function onKey(e) {
     if (!e.ctrlKey && !e.metaKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'k' || k === 'p' || k === 'o') {
+    // Ctrl Z fuori dai campi di testo annulla la modifica dell'avviso; dentro l'editor resta il suo annulla.
+    const typing = e.target?.closest?.('input, textarea, select, [contenteditable="true"], .cm-editor');
+    if (k === 'z' && !e.shiftKey && !e.altKey && app.toastUndo && !typing) {
+      app.toastUndo();
+    } else if (k === 'k' || k === 'p' || k === 'o') {
       app.palette = !app.palette;
     } else if (k === '\\' && e.altKey) {
       const g = focused();
@@ -157,7 +161,10 @@
   {#if app.toast}
     <div class="toast" role="status" onmouseenter={() => holdToast(true)} onmouseleave={() => holdToast(false)}>
       <span>{app.toast}</span>
-      <button class="icon-btn" aria-label="Chiudi" onclick={() => (app.toast = '')}><Icon name="close" size={13} /></button>
+      {#if app.toastUndo}
+        <button class="undo" onclick={() => app.toastUndo()} title="Rimette la nota com'era">Annulla<kbd>Ctrl Z</kbd></button>
+      {/if}
+      <button class="icon-btn" aria-label="Chiudi" onclick={hideToast}><Icon name="close" size={13} /></button>
     </div>
   {/if}
 </div>
@@ -168,5 +175,8 @@
   .root { flex: 1; min-height: 0; display: flex; align-items: stretch; }
   .help { position: fixed; right: 18px; bottom: 16px; z-index: 50; width: 26px; height: 26px; padding: 0; border: 1px solid var(--border3); border-radius: 50%; background: var(--chrome); color: var(--muted); font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
   .help:hover { color: var(--text); background: var(--hover); }
+  .undo { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: var(--border2); color: var(--text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+  .undo:hover { background: var(--border3); }
+  .undo kbd { color: var(--subtle); font-weight: 400; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 10px 10px 10px 14px; border-radius: 10px; background: var(--hover); border: 1px solid var(--border3); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); font-size: 13px; }
 </style>

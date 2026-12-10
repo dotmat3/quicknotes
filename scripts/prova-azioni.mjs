@@ -16,10 +16,16 @@ export default async function (page, { notes }) {
   const read = () => readFileSync(daily, 'utf8');
 
   await page.waitForSelector('.cm-content');
+  // Raggruppa è un menu: si apre, si sceglie la voce.
+  const groupBy = async (label) => {
+    await page.getByRole('button', { name: /^Raggruppa/ }).click();
+    await page.getByRole('menuitemradio', { name: label, exact: true }).click();
+    await page.waitForTimeout(200);
+  };
   await page.getByRole('button', { name: 'Azioni', exact: false }).first().click();
   await page.waitForSelector('.column');
   // Azioni parte raggruppata per progetto; qui servono le colonne per scadenza.
-  await page.locator('button[role=radio]', { hasText: 'Scadenza' }).click();
+  await groupBy('Scadenza');
   await page.waitForTimeout(300);
   const titles = await page.locator('.col-title').allInnerTexts();
   assert(titles.includes('In ritardo') && titles.includes('Oggi e domani') && titles.includes('Senza scadenza'), `colonne presenti: ${titles.join(', ')}`);
@@ -66,7 +72,7 @@ export default async function (page, { notes }) {
   const readInbox = () => readFileSync(inbox, 'utf8');
   assert((await page.locator('.new input').count()) === 0, 'non c\'è più la barra che scrive nella nota di oggi');
   await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
-  await page.getByRole('button', { name: /^Nuova azione/ }).click();
+  await page.keyboard.press('n');
   const qa = page.getByRole('dialog', { name: 'Nuova azione' });
   await qa.getByRole('combobox', { name: 'Testo della nuova azione' }).fill('Nuova azione di prova @Marco !alta entro:domani');
   assert((await qa.locator('.foot').innerText()).includes('Da smistare'), 'il piede dice dove finisce');
@@ -124,11 +130,11 @@ export default async function (page, { notes }) {
   await page.getByRole('button', { name: 'Azioni', exact: false }).first().click();
   await page.waitForSelector('.columns');
   await page.waitForTimeout(400);
-  await page.locator('button[role=radio]', { hasText: 'Elenco' }).click();
+  await page.getByRole('radio', { name: 'Elenco' }).click();
   await page.waitForTimeout(150);
   assert((await page.locator('.rows .act').count()) > 0, 'la vista Elenco mostra le azioni');
   assert((await page.locator('.list-group[aria-label="In ritardo"] button', { hasText: 'Sposta a domani' }).count()) === 1, 'in Elenco il gruppo In ritardo ha Sposta a domani');
-  await page.locator('button[role=radio]', { hasText: 'Bacheca' }).click();
+  await page.getByRole('radio', { name: 'Bacheca' }).click();
   await page.waitForSelector('.columns');
 
   // Il "+" di una colonna apre l'aggiunta rapida con la sua scadenza; raggruppando per progetto, la sua etichetta.
@@ -140,14 +146,14 @@ export default async function (page, { notes }) {
   await page.keyboard.press('Escape');
   assert((await page.locator('.column[aria-label="Oggi e domani"] .act', { hasText: 'Dalla colonna' }).count()) === 1, 'la nuova azione compare nella sua colonna');
   assert((await page.getByRole('button', { name: 'Aggiungi a In ritardo' }).count()) === 0, 'In ritardo non ha il +');
-  await page.locator('button[role=radio]', { hasText: 'Progetto' }).click();
+  await groupBy('Progetto');
   await page.getByRole('button', { name: 'Aggiungi a #casa' }).click();
   await page.keyboard.type('Dal progetto');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(600);
   assert(readInbox().includes('- [ ] Dal progetto #casa\n'), 'il + di un\'etichetta la scrive nel testo');
   await page.keyboard.press('Escape');
-  await page.locator('button[role=radio]', { hasText: 'Scadenza' }).click();
+  await groupBy('Scadenza');
 
   // Sposta a domani: tutte le azioni in ritardo, anche in altre note.
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -160,6 +166,35 @@ export default async function (page, { notes }) {
   assert(read().includes(`- [ ] Richiamare @Elena per il preventivo della cucina #casa due:${isoTomorrow}`), 'nella nota del giorno la scadenza diventa domani');
   assert(readFileSync(join(dir, 'riunione-budget-q4.md'), 'utf8').includes(`#lavoro-q4 due:${isoTomorrow}`), 'anche nelle altre note');
   assert((await page.locator('.toast').innerText()).includes('spostate a domani'), 'un avviso dice quante azioni sono state spostate');
+
+  // Annulla: l'avviso di Sposta a domani rimette le scadenze com'erano, in tutte le note.
+  await page.locator('.toast').getByRole('button', { name: /^Annulla/ }).click();
+  await page.waitForTimeout(900);
+  assert(!read().includes(`#casa due:${isoTomorrow}`) && (await page.locator('.column[aria-label="In ritardo"] .act').count()) === nLate, 'Annulla rimette le scadenze di prima');
+  assert((await page.locator('.toast').innerText()).includes('annullata'), 'e lo dice');
+
+  // Rimanda: dal menu della scheda. Con la sola scadenza si sposta quella.
+  const lineBefore = read().match(/- \[ \] Richiamare @Elena[^\n]*/)[0];
+  const toMonday = ((8 - now.getDay()) % 7) || 7;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + toMonday);
+  const isoMonday = `${monday.getFullYear()}-${p(monday.getMonth() + 1)}-${p(monday.getDate())}`;
+  const rim = page.locator('.column[aria-label="In ritardo"] .act', { hasText: 'Richiamare' }).first();
+  await rim.hover();
+  await rim.getByRole('button', { name: /^Rimanda/ }).click();
+  await page.locator('.pop .opt', { hasText: 'Lunedì' }).click();
+  await page.waitForTimeout(700);
+  assert(read().includes(`Richiamare @Elena per il preventivo della cucina #casa due:${isoMonday}`), 'Rimanda › Lunedì sposta la scadenza al prossimo lunedì');
+  // Ctrl Z fuori dall'editor annulla l'ultima modifica.
+  await page.locator('h1', { hasText: 'Azioni' }).click();
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(900);
+  assert(read().includes(lineBefore), 'Ctrl Z rimette la riga di prima');
+
+  // Raggruppa per persona: una colonna per @persona, poi quelle senza.
+  await groupBy('Persona');
+  const people = await page.locator('.col-title').allInnerTexts();
+  assert(people.includes('@Elena') && people.indexOf('Senza persona') > people.indexOf('@Marco'), `colonne per persona: ${people.join(', ')}`);
+  await groupBy('Scadenza');
 
   // Pagina etichetta: spunta e pillole come in bacheca.
   await page.keyboard.press('Control+k');

@@ -5,7 +5,7 @@ Aggiornato al 13 novembre 2026. Come è costruita l'app è in [architettura.md](
 ## Dove siamo
 
 - **Ultima versione pubblicata:** 0.6.0 (10 novembre 2026, tag `v0.6.0`): progetti, stati delle azioni, Agenda e Revisione settimanale.
-- **Su `main` dopo la 0.6.0, non ancora rilasciato:** azioni rapide di Agenda e Revisione sulla riga della nota, cattura veloce tolta da Agenda, barra laterale ridimensionabile, colori dei progetti con le tessere colorate nella barra laterale, nome di Micio, contatori aggiornati dopo un salvataggio dall'editor.
+- **Su `main` dopo la 0.6.0, non ancora rilasciato:** azioni rapide di Agenda e Revisione sulla riga della nota, cattura veloce tolta da Agenda, barra laterale ridimensionabile, colori dei progetti con le tessere colorate nella barra laterale, nome di Micio, contatori aggiornati dopo un salvataggio dall'editor, Agenda ridotta a linea del tempo (in ritardo, oggi, in corso; attese e domande a lato; prossimi 7 giorni e da smistare come rimandi; niente più filtro per progetto né pulsante Revisione in testata), vista Azioni rinnovata (solo il titolo in testata, schede con le viste salvate, Raggruppa come menu con la nuova voce Persona, bacheca alta fino al bordo con lo scorrimento in fondo), Rimanda dalla scheda, Annulla dopo ogni modifica da una vista (avviso e Ctrl Z), niente bordino rosso sulle attese ferme (i giorni diventano arancioni).
 - **Git:** si lavora su `main`, il ramo principale (fino al 13 novembre si chiamava `rust-tauri`). Il primo `main`, fermo al commit `eb05f3e` della prima versione Python, è nella storia: il codice cancellato si legge con `git show eb05f3e:<percorso>`. Il branch `progetti-riepilogo` non è unito, vedi sotto.
 
 ## Per ripartire

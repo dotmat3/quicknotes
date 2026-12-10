@@ -22,6 +22,8 @@
   let viewName = $state('');
   let searchEl = $state();
   let anchorEl = $state();
+  let groupMenu = $state(false);
+  let groupBtn = $state();
 
   // La bacheca occupa lo spazio visibile sotto i filtri: ogni colonna scorre per conto suo e la barra di
   // scorrimento orizzontale resta sul bordo basso della finestra, invece che in fondo alla colonna più lunga.
@@ -170,6 +172,17 @@
       const where = (i) => (i.project ? (i.area ? `${i.project}/${i.area}` : i.project) : (i.tag ?? ''));
       const keys = [...new Set(pool.map(where))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b));
       out = keys.map((k) => ({ key: k || 'none', title: k ? `#${k.replace('/', ' · ')}` : 'Senza progetto', color: k ? tagColor(k.split('/')[0]) : 'var(--faint)', items: pool.filter((i) => where(i) === k) }));
+    } else if (app.actGroup === 'persona') {
+      // Una colonna per la prima @persona dell'azione, col nome com'è scritto la prima volta; prima le attese.
+      const names = new Map();
+      for (const i of pool) if (i.people?.length && !names.has(i.people[0].toLowerCase())) names.set(i.people[0].toLowerCase(), i.people[0]);
+      const keyOf = (i) => (i.people?.length ? i.people[0].toLowerCase() : '');
+      const keys = [...names.keys(), ...(pool.some((i) => !keyOf(i)) ? [''] : [])].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, 'it'));
+      out = keys.map((k) => {
+        const its = pool.filter((i) => keyOf(i) === k);
+        const waiting = its.filter((i) => i.status === 'waiting').length;
+        return { key: k ? `p-${k}` : 'none', title: k ? `@${names.get(k)}` : 'Senza persona', color: k ? 'var(--person)' : 'var(--faint)', person: k ? names.get(k) : null, items: its, sub: k && waiting ? `${waiting} in attesa` : '' };
+      });
     } else if (app.actGroup === 'stato') {
       out = STATUSES.filter(([st]) => !['done', 'cancelled'].includes(st))
         .map(([st, , label]) => ({ key: `st-${st}`, title: st === 'question' ? 'Domande' : label, color: STATUS_COLORS[st], items: pool.filter((i) => i.status === st) }))
@@ -182,17 +195,37 @@
     }
     // In ogni colonna prima le priorità alte; a pari priorità resta l'ordine di scadenza.
     out = out.map((g) => ({ ...g, items: [...g.items].sort((a, b) => prioRank(a.priority) - prioRank(b.priority)) }));
+    if (app.actGroup === 'persona') out = out.map((g) => ({ ...g, items: [...g.items].sort((a, b) => (b.status === 'waiting') - (a.status === 'waiting')) }));
     if (isBoard && filter === 'aperte' && (app.boardDone || app.actGroup === 'stato')) out.push({ key: 'done', title: 'Fatte', color: '#7CC4A8', items: doneRecent });
     return out;
   });
 
-  const weekTotal = $derived(board.done_this_week + board.open);
-  const weekPct = $derived(weekTotal ? Math.round((board.done_this_week / weekTotal) * 100) : 0);
   const tabs = $derived([
     ['aperte', 'Aperte', openItems.length],
     ['ritardo', 'In ritardo', openItems.filter((i) => i.group === 'late').length],
-    ['completate', 'Completate', doneRecent.length],
+    ['completate', 'Fatte', doneRecent.length],
   ]);
+  const GROUPINGS = [['progetto', 'Progetto'], ['scadenza', 'Scadenza'], ['priorita', 'Priorità'], ['stato', 'Stato'], ['persona', 'Persona']];
+  const groupLabel = $derived(GROUPINGS.find(([v]) => v === app.actGroup)?.[1] ?? 'Scadenza');
+
+  function pickGroup(v) {
+    groupMenu = false;
+    setPref('actGroup', v);
+    groupBtn?.focus();
+  }
+
+  function groupKey(e) {
+    if (e.key === 'Escape') {
+      groupMenu = false;
+      groupBtn?.focus();
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...e.currentTarget.querySelectorAll('[role="menuitemradio"]')];
+    const i = items.indexOf(document.activeElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  }
 
   function setPref(key, value) {
     app[key] = value;
@@ -213,6 +246,7 @@
     if (g.key === 'done' || g.key === 'late' || g.key.startsWith('st-')) return null;
     const base = filterPreset();
     if (app.actGroup === 'priorita') return { ...base, priority: g.key === 'none' ? null : g.key };
+    if (app.actGroup === 'persona') return g.person ? { ...base, text: ` @${g.person}` } : base;
     if (app.actGroup === 'progetto') {
       if (g.key === 'none') return { ...base, project: null, area: null };
       const [head, ...rest] = g.key.split('/');
@@ -267,39 +301,29 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-<div class="head" bind:this={anchorEl}>
-  <div class="titles">
-    <h1>Azioni</h1>
-    <div class="sum">{board.open} aperte · {board.late} in ritardo · {board.done_this_week} completate questa settimana</div>
-  </div>
-  <button class="btn-new" onclick={() => openQuick()} title="Nuova azione: va nella nota del progetto oppure in Da smistare">
-    <Icon name="plus" size={15} />Nuova azione<kbd>N</kbd>
-  </button>
-  <div class="week">
-    <div class="week-top"><span>Settimana {board.week_number}</span><span class="mono">{board.done_this_week} di {weekTotal}</span></div>
-    <div class="bar" role="progressbar" aria-label="Azioni completate questa settimana" aria-valuemin="0" aria-valuemax="100" aria-valuenow={weekPct}><div style="width:{weekPct}%"></div></div>
-  </div>
-</div>
+<div class="head" bind:this={anchorEl}><h1>Azioni</h1></div>
 
-<div class="tools">
-  <div class="seg" role="tablist" aria-label="Filtro azioni">
-    {#each tabs as [k, label, n] (k)}
-      <button role="tab" aria-selected={filter === k} class:on={filter === k} onclick={() => (app.actFilter = k)}>{label}<span class="mono n">{n}</span></button>
-    {/each}
-  </div>
-  <span class="grow"></span>
-  <div class="seg" role="radiogroup" aria-label="Raggruppa per">
-    <span class="seg-label">Raggruppa</span>
-    {#each [['progetto', 'Progetto'], ['scadenza', 'Scadenza'], ['priorita', 'Priorità'], ['stato', 'Stato']] as [v, label] (v)}
-      <button role="radio" aria-checked={app.actGroup === v} class:on={app.actGroup === v} onclick={() => setPref('actGroup', v)}>{label}</button>
-    {/each}
-  </div>
-  <div class="seg" role="radiogroup" aria-label="Vista">
-    {#each [['bacheca', 'Bacheca', 'board'], ['elenco', 'Elenco', 'list']] as [v, label, icon] (v)}
-      <button role="radio" aria-checked={app.actView === v} class:on={app.actView === v} onclick={() => setPref('actView', v)}><Icon name={icon} size={14} />{label}</button>
-    {/each}
-  </div>
-</div>
+<!-- Le schede: cosa mostrare (aperte, in ritardo, fatte) e le viste salvate, che sono filtri con un nome. -->
+<nav class="vtabs" aria-label="Viste">
+  {#each tabs as [k, label, n] (k)}
+    <button class="vt" class:on={filter === k} class:late={k === 'ritardo'} aria-pressed={filter === k} onclick={() => (app.actFilter = k)}>{label}<span class="mono n">{n}</span></button>
+  {/each}
+  {#if app.actViews.length || (filtered && !current)}<span class="vsep" aria-hidden="true"></span>{/if}
+  {#each app.actViews as v (v.name)}
+    <span class="vt view" class:on={current === v.name}>
+      <button class="view-go" onclick={() => (current === v.name ? clearFilters() : applyView(v))} aria-pressed={current === v.name} title={current === v.name ? 'Togli la vista' : 'Vista salvata'}><Icon name="star" size={12} style={current === v.name ? 'fill:currentColor' : ''} />{v.name}</button>
+      <button class="view-x" aria-label="Elimina la vista {v.name}" title="Elimina la vista" onclick={() => dropView(v.name)}><Icon name="close" size={10} /></button>
+    </span>
+  {/each}
+  {#if filtered && !current}
+    {#if naming}
+      <!-- svelte-ignore a11y_autofocus -->
+      <input class="vname" type="text" aria-label="Nome della vista" placeholder="Nome della vista ↵" bind:value={viewName} onkeydown={saveView} onblur={() => (naming = false)} autofocus />
+    {:else}
+      <button class="vt add-view" onclick={() => (naming = true)} title="Salva i filtri attuali come vista"><Icon name="plus" size={12} />Salva vista</button>
+    {/if}
+  {/if}
+</nav>
 
 <div class="filterbar">
   <label class="search">
@@ -312,13 +336,28 @@
   <button class="fbtn" class:on={panel || nFilters} aria-expanded={panel} aria-controls="act-filters" onclick={() => (panel = !panel)}>
     <Icon name="settings" size={14} />Filtri{#if nFilters}<span class="badge mono">{nFilters}</span>{/if}
   </button>
-  {#each app.actViews as v (v.name)}
-    <span class="view" class:on={current === v.name}>
-      <button class="view-go" onclick={() => (current === v.name ? clearFilters() : applyView(v))} aria-pressed={current === v.name} title="Vista salvata"><Icon name="star" size={11} />{v.name}</button>
-      <button class="view-x" aria-label="Elimina la vista {v.name}" title="Elimina la vista" onclick={() => dropView(v.name)}><Icon name="close" size={10} /></button>
-    </span>
-  {/each}
+  <div class="grp-wrap">
+    <button class="fbtn" class:on={groupMenu} bind:this={groupBtn} aria-haspopup="menu" aria-expanded={groupMenu} onclick={() => (groupMenu = !groupMenu)}>Raggruppa<span class="gv">{groupLabel}</span><Icon name="down" size={12} /></button>
+    {#if groupMenu}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div class="menu group-menu" role="menu" aria-label="Raggruppa per" tabindex="-1" onkeydown={groupKey}>
+        {#each GROUPINGS as [v, label] (v)}
+          <button class="menu-item" role="menuitemradio" aria-checked={app.actGroup === v} onclick={() => pickGroup(v)} {@attach (el) => { if (app.actGroup === v) el.focus(); }}>
+            <span class="check">{#if app.actGroup === v}<Icon name="check" size={14} />{/if}</span>{label}
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  <div class="seg" role="radiogroup" aria-label="Vista">
+    {#each [['bacheca', 'Bacheca', 'board'], ['elenco', 'Elenco', 'list']] as [v, label, icon] (v)}
+      <button role="radio" aria-checked={app.actView === v} aria-label={label} title={label} class:on={app.actView === v} onclick={() => setPref('actView', v)}><Icon name={icon} size={15} /></button>
+    {/each}
+  </div>
 </div>
+{#if groupMenu}
+  <button class="backdrop" aria-label="Chiudi il menu" tabindex="-1" onclick={() => (groupMenu = false)}></button>
+{/if}
 
 {#if panel}
   <div class="fpanel" id="act-filters" role="group" aria-label="Filtri">
@@ -349,14 +388,6 @@
     {#if app.actPaused}<button class="achip" onclick={() => setPref('actPaused', false)} aria-label="Nascondi i progetti in pausa o chiusi">anche in pausa o chiusi<Icon name="close" size={10} /></button>{/if}
     <span class="grow"></span>
     <span class="mono found">{openItems.length} aperte su {board.open}</span>
-    {#if filtered && !current}
-      {#if naming}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input class="vname" type="text" aria-label="Nome della vista" placeholder="Nome della vista ↵" bind:value={viewName} onkeydown={saveView} onblur={() => (naming = false)} autofocus />
-      {:else}
-        <button class="text-btn" onclick={() => (naming = true)}><Icon name="star" size={12} />Salva vista</button>
-      {/if}
-    {/if}
     {#if filtered}<button class="text-btn" onclick={clearFilters}>Togli i filtri</button>{/if}
   </div>
 {/if}
@@ -369,6 +400,7 @@
         <div class="col-head">
           <span class="dot" style="background:{g.color}" aria-hidden="true"></span><span class="col-title">{g.title}</span><span class="mono n2">{g.items.length}</span>
           <span class="grow"></span>
+          {#if g.sub}<span class="mono sub">{g.sub}</span>{/if}
           {#if g.key === 'late' && app.actGroup !== 'progetto' && g.items.length}
             <button class="text-btn" onclick={postponeLate}>Sposta a domani</button>
           {:else if preset}
@@ -389,6 +421,7 @@
       <div class="col-head list">
         <span class="dot" style="background:{g.color}" aria-hidden="true"></span><span class="col-title">{g.title}</span><span class="mono n2">{g.items.length}</span>
         <span class="grow"></span>
+        {#if g.sub}<span class="mono sub">{g.sub}</span>{/if}
         {#if g.key === 'late' && app.actGroup !== 'progetto' && g.items.length}<button class="text-btn" onclick={postponeLate}>Sposta a domani</button>{/if}
       </div>
       <div class="rows">
@@ -414,25 +447,33 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 24px; margin-bottom: 20px; }
-  .titles { flex: 1 1 260px; }
-  .sum { margin-top: 4px; font-size: 13.5px; color: var(--subtle); }
-  .week { flex: 0 1 200px; }
-  .week-top { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 12px; color: var(--subtle); }
-  .bar { height: 6px; border-radius: 3px; background: var(--hover); overflow: hidden; }
-  .bar div { height: 100%; background: var(--accent); }
-  .btn-new { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 12px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); font-size: 13px; font-weight: 500; }
-  .btn-new:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
-  .btn-new kbd { margin-left: 2px; }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .head { margin-bottom: 14px; }
   .grow { flex: 1; }
-  .seg { display: flex; align-items: center; padding: 2px; border-radius: 9px; background: var(--raised); border: 1px solid var(--border); }
-  .seg button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12.5px; }
-  .seg button.on { background: var(--border2); color: var(--text); }
-  .seg-label { padding: 0 8px 0 10px; font-size: 12px; color: var(--subtle); }
   .n { font-size: 11px; opacity: 0.75; }
+  .vtabs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; border-bottom: 1px solid var(--border); }
+  .vt { display: flex; align-items: center; gap: 6px; height: 36px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 13px; }
+  .vt:hover { color: var(--text); }
+  .vt.on { border-bottom-color: var(--accent); color: var(--text); }
+  .vt.late { color: var(--late); }
+  .vt .n { color: var(--subtle); opacity: 1; }
+  .vsep { width: 1px; height: 18px; margin: 0 6px; background: var(--border2); }
+  .vt.view { gap: 0; padding: 0 2px 0 0; }
+  .view-go { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 4px 0 12px; border: 0; background: transparent; color: inherit; font-size: 13px; }
+  .view-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--faint); opacity: 0; }
+  .vt.view:hover .view-x, .view-x:focus-visible { opacity: 1; }
+  .view-x:hover { background: var(--hover); color: var(--text); }
+  .add-view { color: var(--subtle); }
+  .vname { height: 28px; width: 180px; margin-left: 6px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; outline: none; }
+  .seg { display: flex; align-items: center; padding: 2px; border-radius: 9px; background: var(--raised); border: 1px solid var(--border); }
+  .seg button { display: flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--subtle); }
+  .seg button.on { background: var(--border2); color: var(--text); }
+  .grp-wrap { position: relative; }
+  .gv { color: var(--text); }
+  .group-menu { top: 40px; right: 0; width: 200px; z-index: 41; }
+  .check { width: 14px; display: inline-flex; color: var(--accent); }
+  .sub { font-size: 11.5px; color: var(--person); }
 
-  .filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
   .search { flex: 1 1 320px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 11px; border: 1px solid var(--border2); border-radius: 9px; background: var(--chrome); color: var(--subtle); }
   .search:focus-within { border-color: var(--accent); }
   .search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
@@ -444,14 +485,6 @@
   .fbtn:hover, .fbtn.on { color: var(--text); }
   .fbtn.on { border-color: var(--border3); background: var(--border2); }
   .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent, #fff); font-size: 11px; line-height: 18px; text-align: center; }
-  .view { display: flex; align-items: center; height: 30px; border: 1px solid var(--border2); border-radius: 999px; background: transparent; }
-  .view.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .view-go { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 4px 0 10px; border: 0; background: transparent; color: var(--muted); font-size: 12.5px; }
-  .view.on .view-go, .view-go:hover { color: var(--text); }
-  .view-x { display: grid; place-items: center; width: 22px; height: 100%; padding: 0 6px 0 2px; border: 0; background: transparent; color: var(--faint); opacity: 0; }
-  .view:hover .view-x, .view-x:focus-visible { opacity: 1; }
-  .view-x:hover { color: var(--text); }
-
   .fpanel { display: flex; flex-wrap: wrap; gap: 14px 28px; margin-top: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
   .fsec { flex: 1 1 220px; min-width: 0; }
   .fsec-title { margin-bottom: 7px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--subtle); }
@@ -471,9 +504,10 @@
   .achip.typed { border-style: dashed; color: var(--muted); font-family: 'Geist Mono', monospace; font-size: 11.5px; }
   .asec { color: var(--subtle); }
   .found { color: var(--subtle); }
-  .vname { height: 26px; width: 180px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; outline: none; }
 
-  .columns { display: flex; gap: 12px; align-items: flex-start; overflow-x: auto; overflow-y: hidden; max-height: var(--board-h, none); margin-top: 18px; padding-bottom: 10px; }
+  /* Con la bacheca la pagina non ha il margine basso: le colonne arrivano al bordo e la pagina non scorre. */
+  :global(.page:has(> .columns)) { padding-bottom: 16px; }
+  .columns { display: flex; gap: 12px; align-items: flex-start; overflow-x: auto; overflow-y: hidden; height: var(--board-h, auto); margin-top: 18px; padding-bottom: 10px; }
   /* 10px sono lo spazio della barra orizzontale sotto le colonne. */
   .column { flex: 0 0 272px; display: flex; flex-direction: column; gap: 8px; max-height: calc(var(--board-h, 100000px) - 10px); overflow-y: auto; overscroll-behavior: contain; padding: 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); scrollbar-width: thin; }
   /* L'intestazione della colonna resta in cima mentre le schede scorrono. */

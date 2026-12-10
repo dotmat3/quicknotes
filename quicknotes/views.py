@@ -40,6 +40,7 @@ def _board_item(row: dict, children: dict, today: date) -> dict:
         "status": s["status"], "closed": _closed(s), "due_label": (_label(s["due"], today) or (None,))[0],
     } for s in children.get((row["note_id"], row["line"]), [])), key=lambda s: s["line"])
     tag = row["tags"][0] if row["tags"] else None
+    waiting = _age(row, today, "status_since") if row["status"] == "waiting" else 0
     return {
         "note_id": row["note_id"], "note_title": row["note_title"], "line": row["line"], "raw": row["text"],
         # Le #etichette restano dove sono scritte: l'interfaccia le mostra come mini pillole dentro il testo.
@@ -53,6 +54,8 @@ def _board_item(row: dict, children: dict, today: date) -> dict:
         "project_status": row["project_status"], "is_daily": _is_daily(row), "note_type": row["note_type"],
         "inbox": _is_inbox(row, today),
         "tag": tag or row["project"], "description": row["description"], "subs": subs,
+        # Da quanti giorni è in attesa; oltre WAITING_DAYS l'attesa è segnata.
+        "waiting_days": waiting, "stale": waiting > WAITING_DAYS,
     }
 
 
@@ -259,7 +262,6 @@ def _agenda_item(row: dict, children: dict, today: date, titles: dict) -> dict:
     item = _board_item(row, children, today)
     planned = dates.parse_day(row["scheduled"])
     item["since_days"] = (today - planned).days if planned and planned < today else 0
-    item["waiting_days"] = _age(row, today, "status_since") if row["status"] == "waiting" else 0
     item["age_days"] = _age(row, today)
     item["parent"] = titles.get((row["note_id"], row["parent_line"])) if row["parent_line"] else None
     return item
@@ -318,8 +320,6 @@ def agenda(store: NoteStore, today: date, project: str | None = None, include_pa
     for k in ("today", "doing", "waiting", "question", "inbox"):
         buckets[k].sort(key=by_prio)
     buckets["next"].sort(key=lambda i: (_first_date(i), rank.get(i["priority"], 3)))
-    for i in buckets["waiting"]:
-        i["stale"] = i["waiting_days"] > WAITING_DAYS
     sections = [
         _section("late", "In ritardo", buckets["late"]),
         _section("today", "Oggi", buckets["today"]),

@@ -56,6 +56,8 @@ export const app = $state({
   palette: false,
   paletteQuery: '',
   toast: '',
+  // Con una funzione, l'avviso ha il pulsante Annulla (e Ctrl Z lo chiama).
+  toastUndo: null,
   titles: ui.titles ?? {},
   today: boot.today,
   // Ultima nota aperta e modalità del grafo: il grafo locale parte da quella nota.
@@ -127,15 +129,23 @@ export async function refreshCounts() {
 let toastTimer;
 const toastTime = (text) => Math.min(10000, Math.max(4000, text.length * 60));
 
-export function showToast(text) {
+// Con `undo` l'avviso offre Annulla: resta almeno 6 secondi, il tempo di accorgersi dello sbaglio.
+export function showToast(text, undo = null) {
   app.toast = text;
+  app.toastUndo = undo;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (app.toast = ''), toastTime(text));
+  toastTimer = setTimeout(hideToast, undo ? Math.max(6000, toastTime(text)) : toastTime(text));
+}
+
+export function hideToast() {
+  clearTimeout(toastTimer);
+  app.toast = '';
+  app.toastUndo = null;
 }
 
 export function holdToast(hold) {
   clearTimeout(toastTimer);
-  if (!hold && app.toast) toastTimer = setTimeout(() => (app.toast = ''), 2000);
+  if (!hold && app.toast) toastTimer = setTimeout(hideToast, 2000);
 }
 
 // Il link [[id|Titolo]] da incollare in un'altra nota. Se gli appunti non rispondono si passa da una casella nascosta.
