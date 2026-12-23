@@ -73,7 +73,7 @@ export default async function (page) {
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert(bg === 'rgb(23, 24, 27)', 'il tema Grafite si applica subito');
   await shot('impostazioni-grafite');
-  for (const t of ['Navigazione', 'Azioni', 'Etichette', 'Claude']) {
+  for (const t of ['Navigazione', 'Azioni', 'Colori', 'Claude']) {
     await page.getByRole('tablist', { name: 'Categorie' }).getByRole('tab', { name: t, exact: true }).click();
     await page.waitForTimeout(120);
   }
