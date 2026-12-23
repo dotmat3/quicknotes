@@ -278,3 +278,57 @@ def add_to_area(body: str, area: str | None, block: str, section: str = "Prossim
         end -= 1
     lines.insert(end, block)
     return "\n".join(lines) + "\n"
+
+
+# Il paragrafo di stato di una nota di progetto: uno solo, riscritto a ogni aggiornamento.
+STATUS_SECTION = "A che punto siamo"
+_NOT_PROSE = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|>|\|)")
+
+
+def is_prose(line: str) -> bool:
+    """Una riga di testo semplice: non vuota, né titolo, elenco, citazione, tabella o blocco di codice."""
+    return bool(line.strip()) and not (_NOT_PROSE.match(line) or is_fence(line) or _heading_of(line.strip()))
+
+
+def _status_span(lines: list[str]) -> tuple[int, int, int] | None:
+    """(intestazione, inizio, fine) del paragrafo di stato; inizio e fine coincidono se la sezione non comincia
+    con del testo semplice. None se la sezione manca."""
+    found = _find_heading(lines, STATUS_SECTION, 2)
+    if found is None:
+        return None
+    start = found[0] + 1
+    while start < len(lines) and not lines[start].strip():
+        start += 1
+    end = start
+    while end < len(lines) and is_prose(lines[end]):
+        end += 1
+    return found[0], start, end
+
+
+def status_paragraph(body: str) -> str | None:
+    """Il paragrafo di stato, su una riga sola; None se manca."""
+    lines = lines_of(body)
+    span = _status_span(lines)
+    return " ".join(l.strip() for l in lines[span[1]:span[2]]) or None if span else None
+
+
+def with_status_paragraph(body: str, text: str) -> str:
+    """Il corpo con il paragrafo di stato sostituito da `text`. Se la sezione manca si crea in cima, dopo il
+    titolo. Cambia solo quel paragrafo: il resto della sezione e della nota rimane com'è."""
+    lines = body.split("\n")
+    span = _status_span(lines)
+    if span:
+        head, start, end = span
+        new = [lines[head], "", text]
+    else:
+        start = 0
+        while start < len(lines) and not lines[start].strip():
+            start += 1
+        titled = start < len(lines) and (_heading_of(lines[start]) or (0,))[0] == 1
+        head = start + 1 if titled else 0
+        end = head
+        new = [*([""] if titled else []), f"## {STATUS_SECTION}", "", text]
+    rest = lines[end:]
+    while rest and not rest[0].strip():
+        rest.pop(0)
+    return "\n".join(lines[:head] + new + [""] + rest)

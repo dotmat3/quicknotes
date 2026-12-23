@@ -5,6 +5,7 @@
   import { app, tagColor } from '../state/app.svelte.js';
   import { openAt, openPage } from '../state/layout.svelte.js';
   import ActionItem from './ActionItem.svelte';
+  import ActionText from './ActionText.svelte';
   import ColorChoice from './ColorChoice.svelte';
   import DetailPopover from './DetailPopover.svelte';
   import Icon from '../shell/Icon.svelte';
@@ -76,6 +77,8 @@
       {/each}
     </div>
   </div>
+
+  {#if p.summary}<p class="status" aria-label="A che punto siamo"><ActionText text={p.summary} /></p>{/if}
 
   <div class="tools">
     <button class="btn" onclick={() => openPage(`note:${p.hub_id}`, p.title)}><Icon name="note" size={14} />Apri hub</button>
@@ -156,6 +159,7 @@
   .titles { flex: 1 1 260px; }
   .kicker { font-size: 12.5px; color: var(--subtle); }
   .sum { margin-top: 4px; font-size: 13.5px; color: var(--subtle); }
+  .status { margin: 14px 0 0; max-width: 72ch; font-size: 14.5px; line-height: 1.55; }
   .seg { display: flex; padding: 2px; border-radius: 9px; background: var(--raised); border: 1px solid var(--border); }
   .seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12.5px; }
   .seg button.on { background: var(--border2); color: var(--text); }

@@ -145,15 +145,15 @@ Tre esempi che attraversano tutti gli strati. I dettagli di ciascuno sono nelle 
 | `parser` | Frontmatter, persone, etichette, azioni con stato, madre, descrizione e intestazioni sopra la riga, decisioni, righe di log, link, titoli, registrazioni e righe delle trascrizioni. Funzioni pure |
 | `migrate` | Migrazione delle note di prima della 0.6.0: `plan` propone progetti (dalle intestazioni dei daily e dalle etichette fuori da un progetto) e righe da cambiare per regola, `apply` copia la cartella e applica le scelte. Usata dalla vista Migrazione e da `scripts/migra_note.py` |
 | `projects` | Note di progetto (`type: project`) e regole che assegnano progetto e area a un'azione, una decisione o una riga di log |
-| `edit` | Modifiche su una riga o su un corpo: `with_done`, `with_due`, `with_status`, `with_scheduled`, `with_checked`, `with_person`, `with_tag`, `with_description`, `add_to_section`, `add_to_area`. Funzioni pure |
+| `edit` | Modifiche su una riga o su un corpo: `with_done`, `with_due`, `with_status`, `with_scheduled`, `with_checked`, `with_person`, `with_tag`, `with_description`, `add_to_section`, `add_to_area`, `with_status_paragraph`. Funzioni pure |
 | `index` | Schema SQLite, indicizzazione, interrogazioni (ricerca, azioni con filtri per progetto, area e stato, decisioni, progetti, log, persone, etichette, collegamenti, grafo) |
-| `store` | Lettura e scrittura atomica dei file, allineamento dell'indice, operazioni sulle azioni (stato, `scheduled:`, sposta nel progetto), progetti (crea, stato, archivia fatte), rinomina ed eliminazione, immagini |
+| `store` | Lettura e scrittura atomica dei file, allineamento dell'indice, operazioni sulle azioni (stato, `scheduled:`, sposta nel progetto), progetti (crea, stato, paragrafo «A che punto siamo», archivia fatte), rinomina ed eliminazione, immagini |
 | `dates` | Titolo del giorno, etichette e colonne delle scadenze |
 | `views` | Dati pronti per le viste: `agenda`, `project_page`, `weekly_review`, `action_board`, `calendar_data`, `person_page`, `people_list`, `tag_page`, `full_graph`, `search_all` |
 | `commands` | I comandi della pagina: `cmd_<nome>`, con gli argomenti da camelCase a snake_case |
 | `app` | Finestre, server locale, area di notifica, nota rapida, tasti globali, istanza singola, modifiche esterne |
 | `system` | Link e cartelle, Cestino di Windows, avvio con Windows (`HKCU\…\Run`), percorsi di `python.exe` e `pythonw.exe` |
-| `mcp` | Server MCP su stdio: 15 strumenti e 2 prompt (`riepilogo_settimanale`, `briefing_meeting`) |
+| `mcp` | Server MCP su stdio: 16 strumenti e 2 prompt (`riepilogo_settimanale`, `briefing_meeting`) |
 | `check` | `python -m quicknotes verifica` |
 | `config` | Lettura e scrittura della configurazione |
 

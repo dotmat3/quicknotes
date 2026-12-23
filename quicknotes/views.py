@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
-from . import dates, parser
+from . import dates, edit, parser
 from .index import Filter
 from .projects import HIDDEN_STATUSES
 from .store import NoteStore
@@ -373,6 +373,7 @@ def project_page(store: NoteStore, slug: str, today: date) -> dict:
     done_recent = sum(1 for r in rows if r["done"] and r["done_on"] and r["done_on"] >= dates.iso(today - timedelta(days=6)))
     return {
         "key": p.key, "title": p.title, "status": p.status, "aliases": p.aliases, "areas": p.areas,
+        "summary": edit.status_paragraph(store.read(p.note_id).body),
         "hub_id": p.note_id, "archive_id": archive, "open": len(items),
         "closed_in_hub": sum(1 for r in rows if _closed(r) and r["note_id"] == p.note_id and r["parent_line"] is None),
         "done_week": done_recent, "groups": areas, "waiting": waiting, "questions": questions,

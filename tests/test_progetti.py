@@ -5,7 +5,7 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-from quicknotes import dates, edit
+from quicknotes import dates, edit, views
 from quicknotes.index import Filter
 from quicknotes.store import NoteStore, QuickNotesError, StaleLine
 
@@ -373,3 +373,61 @@ class AggiuntaRapida(Base):
             self.store.quick_action("   ")
         with self.assertRaises(QuickNotesError):
             self.store.quick_action("Qualcosa", project="inesistente")
+
+
+class ParagrafoDiStato(Base):
+    HEAD = "## A che punto siamo\n\n"
+
+    def body(self) -> str:
+        return self.store.read("llm-training").body
+
+    def test_si_crea_in_cima_e_il_resto_non_cambia(self):
+        self.setup_notes()
+        before = self.body()
+        r = self.store.set_project_summary("llm-training", "Import quasi finito.", d("2026-12-21"))
+        self.assertIsNone(r["previous"])
+        self.assertEqual(self.body(), self.HEAD + "Import quasi finito. (aggiornato il 21/12/2026)\n\n" + before)
+
+    def test_la_seconda_volta_sostituisce(self):
+        self.setup_notes()
+        before = self.body()
+        self.store.set_project_summary("llm-training", "Import quasi finito.", d("2026-12-21"))
+        r = self.store.set_project_summary("LLM", "Import finito.\nOra il cliente.", d("2026-12-24"))
+        self.assertEqual(r["previous"], "Import quasi finito. (aggiornato il 21/12/2026)", "per poterlo recuperare")
+        self.assertEqual(r["summary"], "Import finito. Ora il cliente. (aggiornato il 24/12/2026)")
+        self.assertEqual(self.body(), self.HEAD + r["summary"] + "\n\n" + before)
+
+    def test_quello_che_l_utente_aggiunge_nella_sezione_resta(self):
+        mine = "- [ ] Mia azione\n\nMio appunto.\n\n## Prossime azioni\n- [ ] Altra\n"
+        for old in ("Vecchio stato\nsu due righe.\n", ""):
+            with self.subTest(old=old):
+                self.write("progetti/ekm.md", "---\ntype: project\ntitle: EKM\n---\nIntro.\n\n" + self.HEAD + old + mine)
+                self.store.refresh()
+                self.store.set_project_summary("ekm", "Nuovo.", d("2026-12-24"))
+                self.assertEqual(self.store.read("ekm").body,
+                                 "Intro.\n\n" + self.HEAD + "Nuovo. (aggiornato il 24/12/2026)\n\n" + mine)
+
+    def test_dopo_il_titolo_della_nota_e_con_gli_a_capo_di_windows(self):
+        self.write("progetti/ekm.md", "---\r\ntype: project\r\ntitle: EKM\r\n---\r\n# EKM\r\nIntro.\r\n")
+        self.store.refresh()
+        self.store.set_project_summary("ekm", "Fermo.", d("2026-12-24"))
+        with open(self.dir / "progetti/ekm.md", encoding="utf-8", newline="") as f:
+            self.assertTrue(f.read().endswith("---\r\n# EKM\r\n\r\n## A che punto siamo\r\n\r\n"
+                                              "Fermo. (aggiornato il 24/12/2026)\r\n\r\nIntro.\r\n"))
+
+    def test_rifiuta_quello_che_farebbe_crescere_la_nota(self):
+        self.setup_notes()
+        before = self.text("progetti/llm-training.md")
+        for bad in ("", "  \n", "Uno.\n\nDue.", "- [ ] Azione", "Testo\n- punto", "1. punto", "## Titolo", "> citazione",
+                    "```\ncodice", "| a | b |", "Scelto il CSV !decisione", "x" * 601):
+            with self.subTest(bad=bad[:20]), self.assertRaises(QuickNotesError):
+                self.store.set_project_summary("llm-training", bad, d("2026-12-24"))
+        with self.assertRaises(QuickNotesError):
+            self.store.set_project_summary("sconosciuto", "Testo.", d("2026-12-24"))
+        self.assertEqual(self.text("progetti/llm-training.md"), before)
+
+    def test_la_pagina_del_progetto_lo_mostra(self):
+        self.setup_notes()
+        self.assertIsNone(views.project_page(self.store, "llm-training", d("2026-12-24"))["summary"])
+        r = self.store.set_project_summary("llm-training", "Import finito.", d("2026-12-24"))
+        self.assertEqual(views.project_page(self.store, "llm-training", d("2026-12-24"))["summary"], r["summary"])

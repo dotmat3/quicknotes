@@ -21,6 +21,7 @@
         ['Rimanda', 'L’orologio sulla scheda: oggi, domani, lunedì, fra una settimana o un altro giorno. Sposta scheduled:, o la scadenza se c’è solo quella'],
         ['Annulla', 'Ogni modifica fatta da una vista (chiudi, stato, rimanda, sposta) mostra un avviso con Annulla; Ctrl Z fuori dall’editor fa lo stesso'],
         ['progetti/nome.md', 'Nota di progetto: type: project, status (attivo, pausa, chiuso), aliases, areas, obiettivo e ## Prossime azioni divise per ### area'],
+        ['## A che punto siamo', 'In cima alla nota di progetto: un solo paragrafo, che Claude riscrive quando gli chiedi di aggiornare lo stato. La vista Progetto lo mostra sotto il titolo'],
         ['project: nome', 'Nel frontmatter di una nota di argomento: le sue azioni appartengono al progetto'],
         ['Migrazione', 'Per le note di prima: Ctrl K › Migra le note. Propone progetti e stati, scegli cosa applicare; prima copia la cartella'],
       ],

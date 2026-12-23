@@ -60,7 +60,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(init["result"]["serverInfo"]["name"], "quicknotes")
         c.write({"jsonrpc": "2.0", "method": "notifications/initialized"})
         self.assertEqual(c.send("ping", {})["result"], {})
-        self.assertEqual(len(c.send("tools/list", {})["result"]["tools"]), 15)
+        self.assertEqual(len(c.send("tools/list", {})["result"]["tools"]), 16)
 
         created = c.call("create_note", {"title": "Riepilogo budget",
                                          "content": "- [ ] @Marco manda il foglio due:2026-11-06\n- Tre tranche !decisione\n",
@@ -119,6 +119,21 @@ class Mcp(unittest.TestCase):
         review = c.call("weekly_review", {"date": "2026-11-12"})
         self.assertEqual([p["key"] for p in next(s for s in review["steps"] if s["key"] == "paused")["projects"]], ["ekm"])
         bad = c.send("tools/call", {"name": "set_action_status", "arguments": {"note_id": hub["id"], "action_text": "caffè", "status": "boh"}})
+        self.assertTrue(bad["result"]["isError"])
+
+    def test_stato_del_progetto(self):
+        c = self.c
+        hub = Path(self.tmp.name) / "notes" / "progetti" / "ekm.md"
+        hub.parent.mkdir(parents=True)
+        hub.write_text("---\ntype: project\ntitle: EKM\n---\n## Note\nResta.\n", encoding="utf-8")
+        c.call("update_project_status", {"project": "EKM", "text": "Primo stato."})
+        r = c.call("update_project_status", {"project": "ekm", "text": "Secondo stato."})
+        self.assertIn("Primo stato.", r["previous"])
+        content = c.call("read_note", {"note_id": r["note_id"]})["content"]
+        self.assertNotIn("Primo stato.", content)
+        self.assertIn("Secondo stato.", content)
+        self.assertTrue(content.endswith("## Note\nResta.\n"))
+        bad = c.send("tools/call", {"name": "update_project_status", "arguments": {"project": "ekm", "text": "- [ ] Azione"}})
         self.assertTrue(bad["result"]["isError"])
 
     def test_prompt(self):
