@@ -1,11 +1,11 @@
 # Stato del lavoro
 
-Aggiornato al 13 novembre 2026. Come è costruita l'app è in [architettura.md](architettura.md), le regole di prodotto in [piano-implementazione-design.md](piano-implementazione-design.md), come si pubblica una versione in [rilascio.md](rilascio.md).
+Aggiornato al 23 dicembre 2026. Come è costruita l'app è in [architettura.md](architettura.md), le regole di prodotto in [piano-implementazione-design.md](piano-implementazione-design.md), come si pubblica una versione in [rilascio.md](rilascio.md).
 
 ## Dove siamo
 
 - **Ultima versione pubblicata:** 0.6.0 (10 novembre 2026, tag `v0.6.0`): progetti, stati delle azioni, Agenda e Revisione settimanale.
-- **Su `main` dopo la 0.6.0, non ancora rilasciato:** azioni rapide di Agenda e Revisione sulla riga della nota, cattura veloce tolta da Agenda, barra laterale ridimensionabile, colori dei progetti con le tessere colorate nella barra laterale, nome di Micio, contatori aggiornati dopo un salvataggio dall'editor, Agenda ridotta a linea del tempo (in ritardo, oggi, in corso; attese e domande a lato; prossimi 7 giorni e da smistare come rimandi; niente più filtro per progetto né pulsante Revisione in testata), vista Azioni rinnovata (solo il titolo in testata, schede con le viste salvate, Raggruppa come menu con la nuova voce Persona, bacheca alta fino al bordo con lo scorrimento in fondo), Rimanda dalla scheda, Annulla dopo ogni modifica da una vista (avviso e Ctrl Z), niente bordino rosso sulle attese ferme (i giorni diventano arancioni), paragrafo «A che punto siamo» nella nota di progetto, riscritto da Claude con lo strumento MCP `update_project_status` e mostrato nella vista Progetto.
+- **0.7.0, pronta su `main` e da pubblicare:** azioni rapide di Agenda e Revisione sulla riga della nota, cattura veloce tolta da Agenda, barra laterale ridimensionabile, colori dei progetti con le tessere colorate nella barra laterale, nome di Micio, contatori aggiornati dopo un salvataggio dall'editor, Agenda ridotta a linea del tempo (in ritardo, oggi, in corso; attese e domande a lato; prossimi 7 giorni e da smistare come rimandi; niente più filtro per progetto né pulsante Revisione in testata), vista Azioni rinnovata (solo il titolo in testata, schede con le viste salvate, Raggruppa come menu con la nuova voce Persona, bacheca alta fino al bordo con lo scorrimento in fondo), Rimanda dalla scheda, Annulla dopo ogni modifica da una vista (avviso e Ctrl Z), niente bordino rosso sulle attese ferme (i giorni diventano arancioni), paragrafo «A che punto siamo» nella nota di progetto, riscritto da Claude con lo strumento MCP `update_project_status` e mostrato nella vista Progetto.
 - **Git:** si lavora su `main`, il ramo principale (fino al 13 novembre si chiamava `rust-tauri`). Il primo `main`, fermo al commit `eb05f3e` della prima versione Python, è nella storia: il codice cancellato si legge con `git show eb05f3e:<percorso>`. Il branch `progetti-riepilogo` non è unito, vedi sotto.
 
 ## Per ripartire
@@ -49,7 +49,7 @@ Se una prova stampa `ERRORI DELLA PAGINA`, va considerata fallita anche quando t
 ## Prossimi passi
 
 1. **Dall'utente, sul PC aziendale:** migrare le note vere con la vista Migrazione, usare la 0.6.0 per una settimana, poi regolare le soglie di Agenda e Revisione in `quicknotes/views.py` (2, 7 e 14 giorni).
-2. **Prossima versione:** rilasciare quello che è su `main` dopo la 0.6.0.
+2. **Pubblicare la 0.7.0** seguendo [rilascio.md](rilascio.md): zip costruito su Windows, prove nell'app vera, release su GitHub.
 
 ## Da decidere con l'utente
 
@@ -78,4 +78,4 @@ Ereditati dalla versione Rust (l'interfaccia è la stessa), non ricontrollati un
 - **Anteprima e tabelle:** i file collegati che non sono immagini mostrano solo il nome; i link a file non si aprono. Le immagini dal web restano un segnaposto con il nome, per scelta.
 - **Immagini:** il nome è data e ora (`AAAA-MM-GG-HHMMSS.png`); sopra i 10 MB l'app chiede conferma, sopra i 50 MB rifiuta. Non si ridimensionano né si comprimono. Un'immagine mancante fa comparire in console un 404 prima del segnaposto.
 - **Menu `⋯`:** contiene solo le modalità. Esporta, Allega un file e Inserisci uno schizzo erano le tappe 13 e 14 della versione Rust.
-- **Dipendenze di sviluppo:** `npm audit` segnala avvisi su `vitest` e sul plugin Svelte di Vite. Non finiscono nel pacchetto dell'app.
+- **Dipendenze di sviluppo:** `npm audit` segnala avvisi su `vitest` e sulle sue dipendenze; si risolvono solo passando a vitest 5. Non finiscono nel pacchetto dell'app.
