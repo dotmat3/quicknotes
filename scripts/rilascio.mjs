@@ -2,10 +2,13 @@
 //
 // Uso:  node scripts/rilascio.mjs [--note "Novità di questa versione"]
 //
+// Senza --note le novità vengono da docs/novita/v<versione>.md. Lo usa anche la GitHub Action che pubblica le release
+// (.github/workflows/rilascio.yml).
+//
 // Il risultato va in rilasci/v<versione>/. Il nome dello zip non cambia tra una versione e l'altra, così
 // https://github.com/<repo>/releases/latest/download/QuickNotes.zip porta sempre all'ultima.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -31,7 +34,9 @@ if (r.status !== 0) fail('Costruzione non riuscita.');
 
 mkdirSync(out, { recursive: true });
 copyFileSync(join(root, 'dist', 'QuickNotes.zip'), join(out, 'QuickNotes.zip'));
-const notes = `${opt('note') ?? `QuickNotes ${version}`}
+const newsFile = join(root, 'docs', 'novita', `v${version}.md`);
+const news = opt('note') ?? (existsSync(newsFile) ? readFileSync(newsFile, 'utf8').trim() : `QuickNotes ${version}`);
+const notes = `${news}
 
 **Come si usa:** scarica \`QuickNotes.zip\`. Prima di estrarlo: tasto destro › Proprietà › spunta **Sblocca**. Estrai la cartella dove vuoi (per esempio \`Documenti\\QuickNotes\`) e apri \`QuickNotes.cmd\`. Non si installa nulla e non servono permessi di amministratore: dentro c'è anche Python.
 
@@ -46,5 +51,5 @@ Pronto in ${out}:
   QuickNotes.zip       l'app portatile, con Python e server MCP
   note-release.md      la descrizione della release
 
-Per pubblicarla: su ${releases}/new crea la release con tag v${version},
+La pubblica la GitHub Action quando la versione arriva su main. A mano: su ${releases}/new crea la release con tag v${version},
 incolla note-release.md come descrizione, allega QuickNotes.zip e pubblica.`);

@@ -166,8 +166,8 @@ preparare per ciascuna, è in [docs/stato.md](docs/stato.md). `prova-sistema.mjs
 `prova-immagini.mjs` usano mouse, tastiera e appunti veri: durante quelle il PC non va usato. Con QuickNotes
 già aperta, avvia le prove con `USERNAME=qn-prova` davanti al comando.
 
-Rilascio: `node scripts/rilascio.mjs` costruisce `QuickNotes.zip` (con `scripts/costruisci.py`) e la
-descrizione della release in `rilasci/v<versione>/`. Vedi [docs/rilascio.md](docs/rilascio.md).
+Rilascio: quando su `main` arriva un nuovo numero di versione, una GitHub Action esegue le prove, costruisce
+`QuickNotes.zip` (`scripts/rilascio.mjs`) e pubblica la release. Vedi [docs/rilascio.md](docs/rilascio.md).
 
 Il codice sta in `quicknotes/` (il pacchetto Python: nucleo, app e server MCP) e in `frontend/` (l'interfaccia,
 Svelte 5 + CodeMirror 6, compilata in `quicknotes/webui/`). Moduli, percorso dei dati, scelte tecniche e misure

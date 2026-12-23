@@ -26,7 +26,8 @@ def d(s: str) -> date:
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self.tmp.name)
+        # Come fa NoteStore: la cartella temporanea può avere un nome corto (RUNNER~1) o essere un collegamento.
+        self.dir = Path(self.tmp.name).resolve()
         self.store = NoteStore(self.dir)
 
     def tearDown(self):
