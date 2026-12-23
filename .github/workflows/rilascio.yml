@@ -82,12 +82,31 @@ jobs:
         run: cd frontend && npx vitest run
       - name: Zip
         run: node scripts/rilascio.mjs
-      - name: Prova dell'app estratta dallo zip
+      - name: Verifica.cmd dallo zip estratto
         env:
           VERSIONE: ${{ needs.versione.outputs.versione }}
+          QUICKNOTES_DIR: ${{ runner.temp }}/verifica/note
+          QUICKNOTES_CONFIG_DIR: ${{ runner.temp }}/verifica/cfg
         run: |
           .venv/Scripts/python -m zipfile -e "rilasci/v$VERSIONE/QuickNotes.zip" "$RUNNER_TEMP/estratta"
+          "$RUNNER_TEMP/estratta/QuickNotes/python/python.exe" -m quicknotes verifica
+      - name: Prova dell'app estratta dallo zip
+        run: |
           QN_PYTHON="$RUNNER_TEMP/estratta/QuickNotes/python/pythonw.exe" node scripts/prova-python.mjs "$RUNNER_TEMP/app.png"
+      - name: DIAGNOSI TEMPORANEA
+        if: failure()
+        shell: powershell
+        run: |
+          $env:QUICKNOTES_DIR = "$env:RUNNER_TEMP\diag\note"; $env:QUICKNOTES_CONFIG_DIR = "$env:RUNNER_TEMP\diag\cfg"
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9334"
+          Start-Process "$env:RUNNER_TEMP\estratta\QuickNotes\python\pythonw.exe" -ArgumentList "-m","quicknotes"
+          Start-Sleep 30
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python|webview' } | Select-Object ProcessId,Name,CommandLine | Format-List
+          Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 9334 | Format-Table
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height
+          [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$env:RUNNER_TEMP\app.png")
+          Get-Content "$env:RUNNER_TEMP\diag\cfg\*.log"
       - uses: actions/upload-artifact@v7
         with:
           name: rilascio

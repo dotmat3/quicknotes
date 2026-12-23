@@ -129,6 +129,8 @@ try {
 } catch (e) {
   failures.push(String(e));
   console.log('ERRORE:', e);
+  console.log(exited ? 'L\'app si è chiusa da sola.' : 'L\'app è ancora in esecuzione.');
+  try { console.log(`Registro dell'app:\n${readFileSync(join(work, 'cfg', 'quicknotes.log'), 'utf8')}`); } catch { console.log('Nessun registro dell\'app.'); }
 } finally {
   if (!exited) child.kill();
 }
