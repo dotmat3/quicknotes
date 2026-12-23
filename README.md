@@ -52,6 +52,7 @@ Esempi di domande:
 | `create_note`, `append_to_note`, `append_to_daily_note` | scrittura, solo se glielo chiedi |
 | `set_action_status` | spunta, riapre o cambia lo stato di un'azione, e ne imposta `scheduled:` |
 | `list_projects` | progetti con stato, alias, aree e azioni aperte |
+| `update_project_status` | riscrive il paragrafo «A che punto siamo» di un progetto, senza toccare il resto della nota |
 | `agenda` | cosa fare adesso: in ritardo, oggi, in corso, in attesa, domande, prossimi 7 giorni, da smistare |
 | `weekly_review` | i passi della Revisione settimanale e il riepilogo della settimana |
 
@@ -104,14 +105,16 @@ ancora, ma non registrano; le registrazioni e le trascrizioni già presenti nell
 ### Progetti, Agenda e Revisione
 
 Il daily resta il posto dove catturi e scrivi il log; le azioni vivono in una nota corta per progetto
-(`progetti/llm-training.md`, con `type: project`, `status`, `aliases`, `areas` e `## Prossime azioni`
-divise per `### area`). Sotto `# LLM Training` in un daily le azioni appartengono già al progetto. La vista
-**Progetto** raccoglie da tutte le note azioni per area, attese, domande, decisioni, note collegate e log dei
-daily; **Agenda** dice cosa fare adesso; **Revisione** guida la pulizia del venerdì. "Sposta nel progetto"
-porta un'azione dal daily alla nota del progetto, "Archivia fatte" toglie dalla nota del progetto le azioni
-chiuse. Le note scritte prima della 0.6.0 si migrano dall'app (Ctrl K › Migra le note, o Impostazioni › Note):
-la vista propone le note di progetto e le righe da cambiare regola per regola, si sceglie cosa applicare e prima
-di scrivere si copia la cartella. Lo stesso da riga di comando: `scripts/migra_note.py --dry-run`.
+(`progetti/llm-training.md`, con `type: project`, `status`, `aliases`, `areas` e `## Prossime azioni` divise
+per `### area`). In cima può avere `## A che punto siamo`: un solo paragrafo con la data, che Claude riscrive
+a ogni aggiornamento invece di aggiungere testo, e che la vista Progetto mostra sotto il titolo. Sotto `# LLM
+Training` in un daily le azioni appartengono già al progetto. La vista **Progetto** raccoglie da tutte le note
+azioni per area, attese, domande, decisioni, note collegate e log dei daily; **Agenda** dice cosa fare adesso;
+**Revisione** guida la pulizia del venerdì. "Sposta nel progetto" porta un'azione dal daily alla nota del
+progetto, "Archivia fatte" toglie dalla nota del progetto le azioni chiuse. Le note scritte prima della 0.6.0
+si migrano dall'app (Ctrl K › Migra le note, o Impostazioni › Note): la vista propone le note di progetto e le
+righe da cambiare regola per regola, si sceglie cosa applicare e prima di scrivere si copia la cartella. Lo
+stesso da riga di comando: `scripts/migra_note.py --dry-run`.
 
 I file sono la fonte di verità: si possono modificare con qualsiasi editor (anche Obsidian o VS Code),
 sincronizzare o mettere sotto git. L'indice si riallinea da solo quando un file cambia;

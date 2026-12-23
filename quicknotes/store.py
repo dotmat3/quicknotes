@@ -117,6 +117,9 @@ def _change_line(note: Note, line_no: int, change) -> str:
 
 _UNSET_ARG = object()
 
+# Lunghezza massima del paragrafo di stato di un progetto: tre o quattro frasi.
+SUMMARY_MAX = 600
+
 
 def project_template(name: str, aliases: list[str] | None = None, areas: list[str] | None = None,
                      status: str = "attivo") -> tuple[dict, str]:
@@ -819,6 +822,31 @@ class NoteStore:
             note.meta_dirty = True
             self.save(note)
             return note
+
+    def set_project_summary(self, key: str, text: str, today: date) -> dict:
+        """Riscrive il paragrafo «A che punto siamo» della nota di progetto, con la data. Accetta solo un paragrafo
+        breve di testo semplice: azioni, elenchi e decisioni hanno già il loro posto, e una decisione scritta qui
+        sparirebbe alla riscrittura seguente. Restituisce anche il testo di prima, per poterlo recuperare."""
+        lines = text.strip().splitlines()
+        if not lines:
+            raise QuickNotesError("Lo stato del progetto non può essere vuoto")
+        if not all(edit.is_prose(l) for l in lines):
+            raise QuickNotesError("Lo stato del progetto è un solo paragrafo di testo: niente titoli, elenchi, azioni, "
+                                  "tabelle, codice o righe vuote")
+        if parser.DECISION_RE.search(text):
+            raise QuickNotesError("Lo stato del progetto si riscrive: registra la decisione nella nota del giorno e qui "
+                                  "citala senza !decisione")
+        summary = " ".join(" ".join(lines).split())
+        if len(summary) > SUMMARY_MAX:
+            raise QuickNotesError(f"Stato del progetto troppo lungo: {len(summary)} caratteri, il massimo è {SUMMARY_MAX}")
+        summary += f" (aggiornato il {today.strftime('%d/%m/%Y')})"
+        project = self.project(key)
+        with self.edit_lock:
+            note = self.read(project.note_id)
+            previous = edit.status_paragraph(note.body)
+            note.body = edit.with_status_paragraph(note.body, summary)
+            self.save(note)
+        return {"project": project.key, "note_id": note.id, "summary": summary, "previous": previous}
 
     def _hub_insert(self, hub: Note, area: str | None, block: str) -> None:
         """Mette un blocco nella nota di progetto, sotto l'area; un'area nuova entra anche nel frontmatter."""
