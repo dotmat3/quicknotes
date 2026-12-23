@@ -15,31 +15,32 @@ Per i colleghi c'è anche una pagina di presentazione con il pulsante di downloa
 
 ## A ogni versione
 
-1. **Alza il numero di versione** in `quicknotes/__init__.py` (`__version__`) e in `frontend/package.json`: `0.4.0` → `0.4.1` per correzioni, `0.5.0` per novità.
-2. **Controlla che tutto sia verde:**
+La release la pubblica una GitHub Action ([rilascio.yml](../.github/workflows/rilascio.yml)) quando su `main` arriva una versione che su GitHub non c'è ancora. **Unire la pull request che alza la versione vuol dire pubblicarla.**
 
-   ```bash
-   .venv/Scripts/python -m unittest discover -s tests
-   cd frontend && npx vitest run && cd ..
-   node scripts/prova-python.mjs
-   ```
+1. **Apri una pull request** che contiene:
+   - il numero nuovo in `quicknotes/__init__.py` (`__version__`) e in `frontend/package.json` (con `npm version <versione> --no-git-tag-version` nella cartella `frontend` si aggiorna anche `package-lock.json`): `0.4.0` → `0.4.1` per correzioni, `0.5.0` per novità;
+   - le novità in `docs/novita/v<versione>.md`. Le istruzioni per chi scarica le aggiunge `scripts/rilascio.mjs`.
+2. **Aspetta che la pull request sia verde.** Su un Windows di GitHub l'Action esegue i test Python e dell'interfaccia, costruisce lo zip, lo estrae e fa `scripts/prova-python.mjs` sull'app estratta. Si ferma se i due numeri di versione non coincidono o se mancano le novità. Lo zip di prova si scarica dalla pagina dell'esecuzione, sotto Artifacts, per 7 giorni.
+3. **Fai a mano le prove che l'Action non fa:** le altre `scripts/prova-*.mjs` toccate dalle modifiche (vedi il README).
+4. **Unisci.** L'Action ripete prove e costruzione su `main` e pubblica la release `v<versione>`, con lo zip e la descrizione, come ultima versione. Se qualcosa fallisce non pubblica nulla.
+5. **Aggiorna la pagina di presentazione** con il nuovo numero di versione: chiedi a Claude di aggiornare l'artefatto all'indirizzo qui sopra.
 
-   e le prove `scripts/prova-*.mjs` toccate dalle modifiche (vedi il README).
-3. **Costruisci il rilascio:**
+Se la release di quella versione esiste già, anche pubblicata a mano, l'Action non fa nulla. Le modifiche che non alzano la versione non pubblicano nulla.
 
-   ```bash
-   node scripts/rilascio.mjs --note "Cosa cambia, in una o due frasi"
-   ```
+### Costruire e pubblicare a mano
 
-   Lo script compila l'interfaccia, scarica una volta sola il Python embeddable della stessa versione di `.venv` (resta in `dist/cache`), installa le librerie e mette in `rilasci/v<versione>/` `QuickNotes.zip` e `note-release.md`, la descrizione della release con le istruzioni per chi scarica.
-4. **Prova lo zip come un collega:** estrailo in una cartella nuova e apri `Verifica.cmd`, poi `QuickNotes.cmd`. `QN_PYTHON=<cartella>/QuickNotes/python/pythonw.exe node scripts/prova-python.mjs` fa la prova dal vivo sulla cartella estratta.
-5. **Pubblica su GitHub:** apri `https://github.com/dotmat3/quicknotes/releases/new`.
-   - Tag: `v<versione>`, per esempio `v0.4.0`. Titolo: `QuickNotes <versione>`.
-   - Come descrizione incolla `note-release.md`.
-   - Allega `QuickNotes.zip`.
-   - Lascia spuntato "Set as the latest release", poi premi "Publish release".
-6. **Controlla:** scarica `QuickNotes.zip` dal link `releases/latest/download/…`, estrailo e avvialo.
-7. **Aggiorna la pagina di presentazione** con il nuovo numero di versione: chiedi a Claude di aggiornare l'artefatto all'indirizzo qui sopra.
+```bash
+.venv/Scripts/python -m unittest discover -s tests
+cd frontend && npx vitest run && cd ..
+node scripts/prova-python.mjs
+node scripts/rilascio.mjs
+```
+
+L'ultimo comando compila l'interfaccia, scarica una volta sola il Python embeddable della stessa versione di `.venv` (resta in `dist/cache`), installa le librerie e mette in `rilasci/v<versione>/` `QuickNotes.zip` e `note-release.md`, la descrizione della release. Le novità vengono da `docs/novita/v<versione>.md` o da `--note "…"`.
+
+Per provare lo zip come un collega: estrailo in una cartella nuova e apri `Verifica.cmd`, poi `QuickNotes.cmd`. `QN_PYTHON=<cartella>/QuickNotes/python/pythonw.exe node scripts/prova-python.mjs` fa la prova dal vivo sulla cartella estratta.
+
+Per pubblicare: su `https://github.com/dotmat3/quicknotes/releases/new` tag `v<versione>`, titolo `QuickNotes <versione>`, `note-release.md` come descrizione e `QuickNotes.zip` allegato.
 
 ### Se una versione ha un problema
 
@@ -56,6 +57,7 @@ Pubblica subito una versione con un numero più alto, che corregge o ripristina.
 
 ## Dettagli tecnici
 
+- L'Action usa Python 3.12.10, l'ultima 3.12 di cui python.org pubblica l'embeddable per Windows: le successive escono solo come sorgenti.
 - `scripts/costruisci.py` usa il Python di `.venv`: la versione dell'embeddable e le ruote delle librerie sono quindi quelle giuste per Windows x64.
 - Il file `python3XX._pth` dell'embeddable elenca `lib` e `app`: Python cerca i moduli solo lì, ignora `PYTHONPATH` e la cartella corrente.
 - `proxy_tools`, richiesto da pywebview, esiste solo come sorgente: per questo pip installa senza `--only-binary`.

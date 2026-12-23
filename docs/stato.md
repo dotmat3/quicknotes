@@ -44,12 +44,12 @@ node scripts/prova-python.mjs
 
 Se una prova stampa `ERRORI DELLA PAGINA`, va considerata fallita anche quando tutti i controlli `ok:` sono passati. Una prova può dichiarare gli errori che provoca di proposito con `export const expectedErrors`: `cdp.mjs` li conta a parte.
 
-**Limiti dell'ambiente:** in Git Bash i comandi molto lunghi con heredoc possono fallire con `unexpected EOF`; meglio scrivere i file con lo strumento apposito. `ln -s` copia le cartelle invece di collegarle. `gh` non è installato: le release si caricano a mano su GitHub.
+**Limiti dell'ambiente:** in Git Bash i comandi molto lunghi con heredoc possono fallire con `unexpected EOF`; meglio scrivere i file con lo strumento apposito. `ln -s` copia le cartelle invece di collegarle. `gh` non è installato: le release le pubblica la GitHub Action.
 
 ## Prossimi passi
 
 1. **Dall'utente, sul PC aziendale:** migrare le note vere con la vista Migrazione, usare la 0.6.0 per una settimana, poi regolare le soglie di Agenda e Revisione in `quicknotes/views.py` (2, 7 e 14 giorni).
-2. **Pubblicare la 0.7.0** seguendo [rilascio.md](rilascio.md): zip costruito su Windows, prove nell'app vera, release su GitHub.
+2. **0.7.0:** la pubblica la GitHub Action quando arriva su `main`, se non è già stata pubblicata a mano (vedi [rilascio.md](rilascio.md)).
 
 ## Da decidere con l'utente
 
