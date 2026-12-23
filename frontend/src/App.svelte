@@ -16,12 +16,19 @@
 
   let Palette = $state(null);
 
+  const loadPalette = () => import('./overlays/Palette.svelte').then((m) => (Palette = m.default));
+
   $effect(() => {
-    if (app.palette && !Palette) import('./overlays/Palette.svelte').then((m) => (Palette = m.default));
+    if (!app.palette || Palette) return;
+    // Finché il pannello non c'è, quello che si scrive non deve finire nella nota aperta.
+    document.activeElement?.blur();
+    loadPalette();
   });
 
   onMount(() => {
     refreshCounts();
+    // Fuori dal codice d'avvio, ma già pronto al primo Ctrl K: chi scrive subito scrive nella ricerca.
+    loadPalette();
     const offs = [
       listen('index-updated', refreshCounts),
       listen('index-updated', petCheck),
