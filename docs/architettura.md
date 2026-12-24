@@ -149,11 +149,11 @@ Tre esempi che attraversano tutti gli strati. I dettagli di ciascuno sono nelle 
 | `index` | Schema SQLite, indicizzazione, interrogazioni (ricerca, azioni con filtri per progetto, area e stato, decisioni, progetti, log, persone, etichette, collegamenti, grafo) |
 | `store` | Lettura e scrittura atomica dei file, allineamento dell'indice, operazioni sulle azioni (stato, `scheduled:`, sposta nel progetto), progetti (crea, stato, paragrafo «A che punto siamo», archivia fatte), rinomina ed eliminazione, immagini |
 | `dates` | Titolo del giorno, etichette e colonne delle scadenze |
-| `views` | Dati pronti per le viste: `agenda`, `project_page`, `weekly_review`, `action_board`, `calendar_data`, `person_page`, `people_list`, `tag_page`, `full_graph`, `search_all` |
+| `views` | Dati pronti per le viste: `agenda`, `projects_overview`, `project_page`, `project_overview`, `weekly_review`, `action_board`, `calendar_data`, `person_page`, `people_list`, `tag_page`, `full_graph`, `search_all` |
 | `commands` | I comandi della pagina: `cmd_<nome>`, con gli argomenti da camelCase a snake_case |
 | `app` | Finestre, server locale, area di notifica, nota rapida, tasti globali, istanza singola, modifiche esterne |
 | `system` | Link e cartelle, Cestino di Windows, avvio con Windows (`HKCU\…\Run`), percorsi di `python.exe` e `pythonw.exe` |
-| `mcp` | Server MCP su stdio: 16 strumenti e 2 prompt (`riepilogo_settimanale`, `briefing_meeting`) |
+| `mcp` | Server MCP su stdio: 17 strumenti e 2 prompt (`riepilogo_settimanale`, `briefing_meeting`) |
 | `check` | `python -m quicknotes verifica` |
 | `config` | Lettura e scrittura della configurazione |
 
@@ -199,7 +199,7 @@ frontend/src/
   state/                  stato condiviso, vedi sotto
   shell/                  barra laterale e striscia compressa, titolo, gruppi e schede, pagina, icone, nav.js
   note/                   pagina della nota, editor (regole, suggerimenti, tabelle, anteprima viva), Anteprima
-  views/                  Agenda, Azioni, Revisione, Progetto, Calendario, Persone, Persona, Etichetta, Grafo,
+  views/                  Agenda, Azioni, Revisione, Progetti, Progetto, Calendario, Persone, Persona, Etichetta, Grafo,
                           Micio, Migrazione, Guida, Impostazioni, più i componenti che condividono
   overlays/               ricerca Ctrl K, nota rapida, finestra di conferma
   pet/                    Micio: comportamento, sprite, oggetti della stanza, preferenze

@@ -11,6 +11,7 @@
   const LOADERS = {
     'view:agenda': () => import('../views/AgendaView.svelte'),
     'view:review': () => import('../views/ReviewView.svelte'),
+    'view:projects': () => import('../views/ProjectsView.svelte'),
     'view:migration': () => import('../views/MigrationView.svelte'),
     'view:actions': () => import('../views/ActionsView.svelte'),
     'view:calendar': () => import('../views/CalendarView.svelte'),

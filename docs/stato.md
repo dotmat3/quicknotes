@@ -4,9 +4,9 @@ Aggiornato al 23 dicembre 2026. Come è costruita l'app è in [architettura.md](
 
 ## Dove siamo
 
-- **Ultima versione pubblicata:** 0.6.0 (10 novembre 2026, tag `v0.6.0`): progetti, stati delle azioni, Agenda e Revisione settimanale.
-- **0.7.0, pronta su `main` e da pubblicare:** azioni rapide di Agenda e Revisione sulla riga della nota, cattura veloce tolta da Agenda, barra laterale ridimensionabile, colori dei progetti con le tessere colorate nella barra laterale, nome di Micio, contatori aggiornati dopo un salvataggio dall'editor, Agenda ridotta a linea del tempo (in ritardo, oggi, in corso; attese e domande a lato; prossimi 7 giorni e da smistare come rimandi; niente più filtro per progetto né pulsante Revisione in testata), vista Azioni rinnovata (solo il titolo in testata, schede con le viste salvate, Raggruppa come menu con la nuova voce Persona, bacheca alta fino al bordo con lo scorrimento in fondo), Rimanda dalla scheda, Annulla dopo ogni modifica da una vista (avviso e Ctrl Z), niente bordino rosso sulle attese ferme (i giorni diventano arancioni), paragrafo «A che punto siamo» nella nota di progetto, riscritto da Claude con lo strumento MCP `update_project_status` e mostrato nella vista Progetto.
-- **Git:** si lavora su `main`, il ramo principale (fino al 13 novembre si chiamava `rust-tauri`). Il primo `main`, fermo al commit `eb05f3e` della prima versione Python, è nella storia: il codice cancellato si legge con `git show eb05f3e:<percorso>`. Il branch `progetti-riepilogo` non è unito, vedi sotto.
+- **Ultima versione pubblicata:** 0.7.0 (23 dicembre 2026, tag `v0.7.0`): azioni rapide di Agenda e Revisione sulla riga della nota, cattura veloce tolta da Agenda, barra laterale ridimensionabile, colori dei progetti con le tessere colorate nella barra laterale, nome di Micio, contatori aggiornati dopo un salvataggio dall'editor, Agenda ridotta a linea del tempo (in ritardo, oggi, in corso; attese e domande a lato; prossimi 7 giorni e da smistare come rimandi; niente più filtro per progetto né pulsante Revisione in testata), vista Azioni rinnovata (solo il titolo in testata, schede con le viste salvate, Raggruppa come menu con la nuova voce Persona, bacheca alta fino al bordo con lo scorrimento in fondo), Rimanda dalla scheda, Annulla dopo ogni modifica da una vista (avviso e Ctrl Z), niente bordino rosso sulle attese ferme (i giorni diventano arancioni), paragrafo «A che punto siamo» nella nota di progetto, riscritto da Claude con lo strumento MCP `update_project_status` e mostrato nella vista Progetto.
+- **Su `main` dopo la 0.7.0, non ancora rilasciato:** pagina con tutti i progetti (titolo Progetti della barra laterale, o Ctrl K › Tutti i progetti) e panoramica via MCP con `list_projects` e `project_overview`. Vengono dal branch `progetti-riepilogo`, unito senza la sezione `## Stato` che l'app avrebbe scritto da sola nelle note di progetto: lo stato resta il paragrafo «A che punto siamo».
+- **Git:** si lavora su `main`, il ramo principale (fino al 13 novembre si chiamava `rust-tauri`). Il primo `main`, fermo al commit `eb05f3e` della prima versione Python, è nella storia: il codice cancellato si legge con `git show eb05f3e:<percorso>`.
 
 ## Per ripartire
 
@@ -35,6 +35,7 @@ node scripts/prova-python.mjs
 | `prova-azioni.mjs`, `prova-viste.mjs`, `prova-desktop.mjs`, `prova-modalita.mjs`, `prova-gruppi.mjs`, `prova-collegamenti.mjs`, `prova-gfm.mjs`, `prova-guida.mjs`, `prova-ricerca.mjs`, `prova-priorita.mjs`, `prova-rinomina.mjs` | Con `node scripts/demo-note.mjs <cartella>` | |
 | `prova-micio.mjs` | Con `demo-note.mjs` | Serve anche `QN_CFG=<cartella cfg>`: alla fine legge le preferenze salvate |
 | `prova-agenda.mjs` | Con `node scripts/demo-progetti.mjs <cartella>` | Agenda, Progetto, Revisione e stati delle azioni, controllati anche nei file |
+| `prova-progetti.mjs` | Con `node scripts/demo-progetti.mjs <cartella>` | Pagina Progetti: schede, Riattiva, note di progetto non toccate |
 | `prova-migrazione.mjs` | Con `node scripts/demo-migrazione.mjs <cartella>` | Note nel formato di prima della 0.6.0 |
 | `prova-immagini.mjs` | Con `demo-note.mjs` | L'ultimo passaggio mette un'immagine negli appunti di Windows e preme Ctrl V davvero: sostituisce gli appunti, e per qualche secondo il PC non va usato |
 | `prova-sistema.mjs` | Con `demo-note.mjs` | Tasti e mouse veri per circa 20 secondi: il PC non va usato. Nessun'altra QuickNotes aperta. Alla fine esce dall'app dal menu |
@@ -49,11 +50,9 @@ Se una prova stampa `ERRORI DELLA PAGINA`, va considerata fallita anche quando t
 ## Prossimi passi
 
 1. **Dall'utente, sul PC aziendale:** migrare le note vere con la vista Migrazione, usare la 0.6.0 per una settimana, poi regolare le soglie di Agenda e Revisione in `quicknotes/views.py` (2, 7 e 14 giorni).
-2. **0.7.0:** la pubblica la GitHub Action quando arriva su `main`, se non è già stata pubblicata a mano (vedi [rilascio.md](rilascio.md)).
 
 ## Da decidere con l'utente
 
-- **Branch `progetti-riepilogo`, non unito:** pagina con tutti i progetti, sezione `## Stato` scritta nelle note hub, panoramica dei progetti via MCP. Cosa contiene, le scelte da rivalutare e come provarlo in [branch-progetti-riepilogo.md](branch-progetti-riepilogo.md).
 - **Registrazione:** non è disponibile nella versione Python (vedi [architettura.md](architettura.md#registrazione-non-disponibile)). Va deciso se portarla, e allora valgono le domande aperte della tappa 12 in [piano-incrementale.md](piano-incrementale.md) (video, fine della registrazione, soglie dello spazio), oppure togliere dall'interfaccia il pulsante Registra, il tasto Ctrl Alt R e le impostazioni che oggi non hanno effetto.
 - **Pulsanti `+` delle pillole:** nascosti lasciano a volte una riga vuota nelle schede; mostrandoli al passaggio del mouse senza riservare spazio, le schede si sposterebbero sotto il puntatore.
 - **Proposte ancora non confermate** in [piano-implementazione-design.md](piano-implementazione-design.md#proposte-non-ancora-confermate), tra cui figlia in ritardo e figlie in Calendario.

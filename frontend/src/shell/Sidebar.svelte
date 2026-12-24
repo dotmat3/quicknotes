@@ -175,7 +175,9 @@
   </nav>
 
   <div class="pins-title">
-    <Icon name="folder" size={13} /><span class="grow">Progetti</span>
+    <button class="sec-link" class:on={active === 'view:projects'} aria-current={active === 'view:projects' ? 'page' : undefined} title="Tutti i progetti" onclick={() => openPage('view:projects')}>
+      <Icon name="folder" size={13} /><span class="grow">Progetti</span>
+    </button>
     <button class="icon-btn mini-add" aria-label="Nuovo progetto" title="Nuovo progetto" aria-expanded={app.newProject} onclick={() => (app.newProject = !app.newProject)}><Icon name="plus" size={13} /></button>
   </div>
   <div class="projects">
@@ -262,6 +264,10 @@
   .pins-title { display: flex; align-items: center; gap: 6px; flex: none; padding: 22px 10px 6px; font-size: 12px; color: var(--subtle); }
   .pins { min-height: 0; overflow-y: auto; scrollbar-width: none; }
   .projects { flex: 0 1 auto; min-height: 60px; max-height: 40%; overflow-y: auto; scrollbar-width: none; }
+  /* Il titolo "Progetti" apre la pagina con tutti i progetti; il margine negativo lo lascia allineato a Preferiti. */
+  .sec-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; }
+  .sec-link:hover { background: var(--hover); color: var(--text); }
+  .sec-link.on { background: var(--hover); color: var(--text); }
   /* Il + si allinea ai numeri delle righe e non allunga il titolo della sezione. */
   .mini-add { width: 22px; height: 22px; margin: -5px -5px -5px 0; }
   .proj { position: relative; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 6px; border-radius: 8px; color: var(--text2); font-size: 13.5px; }

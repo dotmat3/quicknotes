@@ -376,6 +376,22 @@ class AggiuntaRapida(Base):
             self.store.quick_action("Qualcosa", project="inesistente")
 
 
+class Riepilogo(Base):
+    """La panoramica dei progetti: pagina Progetti e MCP."""
+
+    TODAY = date(2026, 11, 8)
+
+    def test_panoramica(self):
+        self.setup_notes()
+        p = {x["key"]: x for x in views.projects_overview(self.store, self.TODAY)}["llm-training"]
+        self.assertEqual((p["open"], p["late"], p["done_week"]), (5, 0, 2), "aperte di primo livello, fatte anche figlie")
+        self.assertEqual(p["open_by_area"], {"dedup": 1, "filter": 2, "": 1, "eval": 1}, "prima le aree dichiarate")
+        self.assertEqual(p["last_activity"], "2026-11-06")
+        self.assertEqual(len(p["activity"]), views.ACTIVITY_DAYS)
+        self.assertEqual(sum(p["activity"]), 3, "due fatte e una riga di log nei 14 giorni")
+        self.assertEqual(len(p["next"]), views.NEXT_COUNT)
+
+
 class ParagrafoDiStato(Base):
     HEAD = "## A che punto siamo\n\n"
 
