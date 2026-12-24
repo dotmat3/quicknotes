@@ -32,7 +32,6 @@
       rows: [
         ['Ctrl Alt N', 'Nota rapida: scrivi e salva nella nota del giorno'],
         ['Ctrl Alt D', 'Apri la nota del giorno'],
-        ['Ctrl Alt R', 'Avvia o ferma la registrazione (in arrivo)'],
       ],
     },
     {

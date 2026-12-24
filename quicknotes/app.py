@@ -529,11 +529,8 @@ class Shell:
     def _on_hotkey(self, action: str) -> None:
         if action == "quick_note":
             self.show_capture()
-        elif action == "daily":
-            self.open_today()
         else:
-            self.show_main()
-            self.emit("toast", "La registrazione arriva con la tappa dell'audio")
+            self.open_today()
 
     def _refresh(self) -> list[str]:
         try:

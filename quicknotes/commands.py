@@ -406,14 +406,7 @@ class Commands:
         system.open_external(str(self.store.root))
 
     def cmd_notes_settings(self):
-        c = self.config
-        return {"notesDir": str(self.store.root), "whisperModel": c.whisper_model(), "language": c.language(),
-                "keepAudio": c.keep_audio(), "timestamps": c.transcript_timestamps()}
-
-    def cmd_set_notes_setting(self, key: str, value: Any):
-        with self.shell.config_lock:
-            self.config.set_recording(key, value)
-            self.config.save()
+        return {"notesDir": str(self.store.root)}
 
     def cmd_app_info(self):
         return {"version": __version__, "releases": RELEASES, "autostart": system.autostart_enabled()}

@@ -227,7 +227,6 @@
   {/if}
 
   <div class="spacer"></div>
-  <button class="box rec"><Icon name="mic" style="color:var(--late)" /><span>Registra</span><kbd>Ctrl Alt R</kbd></button>
   <button class="row small" class:on={active === 'settings'} aria-current={active === 'settings' ? 'page' : undefined} onclick={() => openPage('settings')}>
     <Icon name="settings" /><span class="grow">Impostazioni</span><kbd class="faint">Ctrl ,</kbd>
   </button>
@@ -247,8 +246,6 @@
   .box { display: flex; align-items: center; gap: 8px; flex: none; height: 36px; padding: 0 10px; border: 1px solid var(--border2); border-radius: 10px; background: var(--raised); font-size: 13px; text-align: left; }
   .box span { flex: 1; }
   .search { margin-bottom: 14px; color: var(--subtle); }
-  .rec { margin-bottom: 10px; color: var(--text); }
-  .rec kbd { color: var(--subtle); }
   nav { display: flex; flex-direction: column; gap: 2px; flex: none; }
   .row { display: flex; align-items: center; gap: 10px; flex: none; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; font-size: 13.5px; text-align: left; background: transparent; color: var(--muted); }
   .row:hover, .row.on { background: var(--hover); }

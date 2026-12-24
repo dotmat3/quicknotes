@@ -105,6 +105,8 @@ Nota rapida e finestra di registrazione precaricate e nascoste. Chiudere la fine
 
 ### ⬜ 12. Audio, video e spazio su disco
 
+**24 dicembre 2026:** l'utente ha rinunciato alla registrazione audio. Pulsante Registra, Ctrl Alt R e impostazioni sono stati tolti dall'app; i passi qui sotto che riguardano l'audio non si fanno. Video e spazio su disco non sono stati ridiscussi.
+
 Ampliata il 3 novembre su richiesta dell'utente: oltre all'audio, la registrazione di video, una scelta esplicita di cosa fare alla fine di ogni registrazione e lo spazio occupato nelle Impostazioni. Si procede in quest'ordine, e ogni passo si chiude con le sue prove prima del successivo.
 
 **1. Registrazione audio.** Finestra di registrazione precaricata e nascosta (tavola Registrazione), avviata da Ctrl Alt R, dal pulsante Registra e dal menu dell'area di notifica. Pausa e ripresa (il tempo esclude le pause), annullamento, livello del microfono. WAV 16 kHz mono in `AAAA/MM/audio/<id>-HHMMSS.wav`, circa 1,9 MB al minuto. Durante la registrazione il file si scrive in una cartella di lavoro dentro la cartella delle note (non in `%TEMP%`): una chiusura improvvisa non lo perde, e al riavvio l'app propone di recuperarlo.

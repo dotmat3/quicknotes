@@ -1,15 +1,13 @@
 // Prova nell'app vera: Ctrl K con tipi di risultato, anteprima, trascrizioni, Apri a lato e solo comandi;
-// registrazioni nel Calendario; scheda Note e registrazione delle Impostazioni.
+// registrazioni nel Calendario; scheda Note delle Impostazioni.
 // Va usata con le note di demo-note.mjs.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 const assert = (cond, msg) => {
   if (!cond) throw new Error(`FALLITO: ${msg}`);
   console.log(`ok: ${msg}`);
 };
 
-export default async function (page, { cfg }) {
+export default async function (page) {
   const rows = () => page.locator('.dialog .row').allInnerTexts();
   // La riga evidenziata nel gruppo attivo, che con più gruppi ha il bordo acceso.
   const flashLine = async () => {
@@ -90,14 +88,9 @@ export default async function (page, { cfg }) {
   const recLine = await flashLine().catch(() => 'nessuna riga evidenziata');
   assert(recLine.includes('Registrazione 15:02'), `un clic apre la nota sulla riga della registrazione: ${recLine}`);
 
-  // Impostazioni › Note e registrazione: le scelte finiscono in config.json.
+  // Impostazioni › Note: la cartella delle note, senza le scelte della registrazione.
   await page.keyboard.press('Control+,');
-  await page.getByRole('tab', { name: 'Note e registrazione' }).click();
+  await page.getByRole('tab', { name: 'Note', exact: true }).click();
   await page.waitForSelector('text=Cartella delle note');
-  await page.getByRole('radiogroup', { name: 'Modello di trascrizione' }).getByRole('radio', { name: 'medium' }).click();
-  await page.getByRole('switch', { name: 'Conserva il file audio' }).click();
-  await page.waitForTimeout(400);
-  const config = JSON.parse(readFileSync(join(cfg, 'config.json'), 'utf8'));
-  assert(config.whisper_model === 'medium' && config.keep_audio === false, `modello e file audio salvati: ${config.whisper_model}, ${config.keep_audio}`);
-  assert((await page.getByRole('switch', { name: 'Minutaggio cliccabile' }).getAttribute('aria-checked')) === 'true', 'il minutaggio parte acceso');
+  assert((await page.getByText('Modello di trascrizione').count()) === 0, 'le impostazioni della registrazione non ci sono più');
 }
