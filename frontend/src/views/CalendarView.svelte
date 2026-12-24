@@ -163,7 +163,7 @@
       {#if selDaily}
         <button class="btn primary wide" onclick={() => openDaily(sel)}>Apri la nota del giorno</button>
       {:else}
-        <button class="btn wide" onclick={() => openDaily(sel)}><Icon name="plus" size={14} />Crea la nota del giorno</button>
+        <button class="btn wide" onclick={() => openDaily(sel)}><Icon name="plus" size={14} />Scrivi la nota del giorno</button>
       {/if}
       <div class="side-list">
         {#each selEvents as e, i (i)}

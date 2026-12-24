@@ -55,11 +55,13 @@ export async function save(id) {
     const res = await call('save_note', { id, base: d.base, body: text });
     if (res.status === 'conflict') await resolveConflict(id, text, res.disk);
     else {
+      // La nota di un giorno nasce al primo salvataggio: solo ora il Calendario e le altre viste la trovano.
+      if (res.created) d.note = await call('read_note', { id });
       // Se cambiano i [[link]], cambiano anche le note collegate mostrate nell'intestazione.
-      if (wikiLinks(text) !== wikiLinks(d.base)) d.note = await call('read_note', { id });
+      else if (wikiLinks(text) !== wikiLinks(d.base)) d.note = await call('read_note', { id });
       // Python non annuncia i salvataggi dall'editor. Se sono cambiate le azioni o le intestazioni (che decidono
       // il progetto), contatori, viste aperte e Micio si aggiornano come per una modifica esterna.
-      const changed = outline(text) !== outline(d.base);
+      const changed = res.created || outline(text) !== outline(d.base);
       d.base = text;
       if (changed) emit('index-updated', 1);
     }
@@ -90,9 +92,9 @@ export async function saveAll() {
   await Promise.all(Object.keys(docs).map(save));
 }
 
-// La nota del giorno prende il nome dalla data; quella di oggi non si elimina.
+// La nota del giorno prende il nome dalla data; quella di oggi non si elimina, e nemmeno una non ancora scritta.
 export const canRename = (id) => !id.endsWith('-giornata');
-export const canDelete = (id) => id !== app.today?.id;
+export const canDelete = (id) => id !== app.today?.id && docs[id]?.note.exists !== false;
 
 // Le viste di una nota che non c'è più con quel nome: chiuse, perdono modalità e cronologia delle modifiche.
 async function forget(id, newId) {
@@ -172,6 +174,8 @@ export async function onExternalChange(ids) {
     if (!d) continue;
     try {
       const note = await call('read_note', { id });
+      // La nota di un giorno eliminata si riaprirebbe vuota: la scheda tiene l'ultimo testo, come per le altre.
+      if (d.note.exists && !note.exists) continue;
       d.note = note;
       if (note.body === d.text || note.body === d.base) continue;
       if (d.dirty || d.saving) continue; // Lo gestisce il controllo al salvataggio.

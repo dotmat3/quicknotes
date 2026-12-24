@@ -105,6 +105,8 @@ Nota rapida e finestra di registrazione precaricate e nascoste. Chiudere la fine
 
 ### ⬜ 12. Audio, video e spazio su disco
 
+**24 dicembre 2026:** l'utente ha rinunciato alla registrazione audio. Pulsante Registra, Ctrl Alt R e impostazioni sono stati tolti dall'app; i passi qui sotto che riguardano l'audio non si fanno. Video e spazio su disco non sono stati ridiscussi.
+
 Ampliata il 3 novembre su richiesta dell'utente: oltre all'audio, la registrazione di video, una scelta esplicita di cosa fare alla fine di ogni registrazione e lo spazio occupato nelle Impostazioni. Si procede in quest'ordine, e ogni passo si chiude con le sue prove prima del successivo.
 
 **1. Registrazione audio.** Finestra di registrazione precaricata e nascosta (tavola Registrazione), avviata da Ctrl Alt R, dal pulsante Registra e dal menu dell'area di notifica. Pausa e ripresa (il tempo esclude le pause), annullamento, livello del microfono. WAV 16 kHz mono in `AAAA/MM/audio/<id>-HHMMSS.wav`, circa 1,9 MB al minuto. Durante la registrazione il file si scrive in una cartella di lavoro dentro la cartella delle note (non in `%TEMP%`): una chiusura improvvisa non lo perde, e al riavvio l'app propone di recuperarlo.
@@ -230,7 +232,7 @@ Tutte su questo PC con build di release. L'avvio è a cache del disco calda: dop
 | 2026-11-03 | Niente dati finti nel browser: le prove guidano l'app vera via CDP (`scripts/cdp.mjs`) | Prova tutto il percorso fino ai file, e non c'è una seconda versione del backend da mantenere |
 | 2026-11-03 | Gruppi e schede fatti insieme alla tappa 5 | La disposizione è la struttura portante del guscio |
 | 2026-11-03 | Conflitti: se il file è cambiato fuori dall'app, il testo in sospeso va in una nota "(conflitto HH:MM)" | Non si perde mai nulla, senza fusioni automatiche che potrebbero sbagliare |
-| 2026-11-03 | La nota del giorno si crea anche spostandosi tra i giorni con le frecce | L'editor lavora su un file. Da rivedere se lascia troppe note vuote |
+| 2026-11-03 | La nota del giorno si crea anche spostandosi tra i giorni con le frecce | L'editor lavora su un file. **Superata il 24/12/2026:** il file nasce solo quando ci si scrive |
 | 2026-11-03 | Chiudere la finestra la nasconde; si esce dal menu dell'area di notifica | Riaprire è immediato |
 | 2026-11-03 | All'avvio si ripristinano le schede; se la nota di oggi non c'è, si apre e diventa attiva | Il lavoro resta dov'era, ma ogni giorno nuovo parte dalla sua nota |
 | 2026-11-03 | La nota rapida si prepara 1,5 secondi dopo l'avvio | Non pesa sull'avvio e dopo è immediata |

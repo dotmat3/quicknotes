@@ -403,23 +403,38 @@ class NoteStore:
         return note
 
     def daily(self, day: date, create: bool) -> Note | None:
-        """La nota del giorno, creata se manca e se richiesto."""
-        note_id = f"{dates.iso(day)}-giornata"
-        path = self.root / day.strftime("%Y") / day.strftime("%m") / f"{note_id}.md"
-        if path.exists():
+        """La nota del giorno, creata se manca e se richiesto. Senza `create` l'indice non si allinea: chi allinea
+        deve avvisare la pagina delle modifiche trovate, e una semplice lettura non lo farebbe."""
+        note = self._draft_daily(day)
+        if note.path.exists():
+            return self._read_path(note.path)
+        path = self._path_for_id(note.id)
+        if path is not None and path.exists():
             return self._read_path(path)
+        if not create:
+            return None
         try:
-            return self.read(note_id)
+            return self.read(note.id)  # messa in un'altra cartella, e l'indice non lo sa ancora
         except NoteNotFound:
-            if not create:
-                return None
+            pass
         with self.edit_lock:
-            if path.exists():
-                return self._read_path(path)
-            meta = {"type": "daily", "title": dates.daily_file_title(day), "date": dates.iso(day)}
-            note = Note.new(path, meta, "")
+            if note.path.exists():
+                return self._read_path(note.path)
             self.save(note)
             return note
+
+    def _draft_daily(self, day: date) -> Note:
+        """La nota del giorno com'è prima che qualcuno ci scriva: vuota e senza file."""
+        path = self.root / day.strftime("%Y") / day.strftime("%m") / f"{dates.daily_id(day)}.md"
+        return Note.new(path, {"type": "daily", "title": dates.daily_file_title(day), "date": dates.iso(day)}, "")
+
+    def open_note(self, note_id: str) -> Note:
+        """Come `read`, ma la nota di un giorno in cui non si è scritto nulla si apre vuota, senza creare il file:
+        nasce al primo salvataggio."""
+        day = dates.day_of_daily(note_id)
+        if day is None:
+            return self.read(note_id)
+        return self.daily(day, False) or self._draft_daily(day)
 
     def update_body(self, note_id: str, body: str) -> Note:
         with self.edit_lock:
@@ -430,9 +445,16 @@ class NoteStore:
 
     def save_if_unchanged(self, note_id: str, base: str, body: str) -> dict:
         """Salva solo se il file contiene ancora `base`, il testo da cui è partita la modifica. Altrimenti non
-        scrive nulla: il file è cambiato fuori dall'app e si restituisce il suo contenuto."""
+        scrive nulla: il file è cambiato fuori dall'app e si restituisce il suo contenuto. La nota di un giorno
+        senza file si crea qui (`created`), appena c'è qualcosa oltre agli spazi."""
         with self.edit_lock:
-            note = self.read(note_id)
+            note = self.open_note(note_id)
+            if not note.path.exists():
+                if not body.strip():
+                    return {"status": "saved"}
+                note.body = body
+                self.save(note)
+                return {"status": "saved", "created": True}
             if note.body == body:
                 return {"status": "saved"}
             if note.body != base:
@@ -968,11 +990,11 @@ class NoteStore:
         return self._read(index.projects)
 
     def backlinks(self, note_id: str) -> list[dict]:
-        note = self.read(note_id)
+        note = self.open_note(note_id)
         return self._read(index.backlinks, note.id, note.title)
 
     def outgoing_links(self, note_id: str) -> list[dict]:
-        note = self.read(note_id)
+        note = self.open_note(note_id)
         return self._read(index.outgoing_links, self.rel(note.path))
 
     def graph_rows(self) -> dict:
@@ -1001,7 +1023,7 @@ class NoteStore:
         kind = sniff(data)
         if not kind:
             raise QuickNotesError("Non è un'immagine PNG, JPEG, GIF, WebP o BMP")
-        note = self.read(note_id)
+        note = self.open_note(note_id)
         folder = note.path.parent / "images"
         folder.mkdir(parents=True, exist_ok=True)
         stem = (now or datetime.now()).strftime("%Y-%m-%d-%H%M%S")

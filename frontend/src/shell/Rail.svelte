@@ -1,6 +1,6 @@
 <script>
   import { call } from '../api.js';
-  import { app, showToast, tagColor } from '../state/app.svelte.js';
+  import { app, tagColor } from '../state/app.svelte.js';
   import { focused, openPage } from '../state/layout.svelte.js';
   import { VIEWS, favInfo, pageArg, pageKind, pageTitle } from './nav.js';
   import Icon from './Icon.svelte';
@@ -23,7 +23,6 @@
     loadPanels();
   });
 
-  const rec = () => showToast('La registrazione arriva con la tappa dell’audio');
   const settingsTab = (tab) => () => {
     app.settingsTab = tab;
     openPage('settings');
@@ -65,9 +64,8 @@
           ],
         }[k],
       })),
-    { key: 'registra', label: 'Registra', icon: 'mic', kbd: 'Ctrl Alt R', go: rec, bottom: true, late: true, spacer: true, fly: [{ label: 'Avvia la registrazione', hint: '', go: rec }] },
     {
-      key: 'impostazioni', label: 'Impostazioni', icon: 'settings', kbd: 'Ctrl ,', page: 'settings', go: () => openPage('settings'), bottom: true,
+      key: 'impostazioni', label: 'Impostazioni', icon: 'settings', kbd: 'Ctrl ,', page: 'settings', go: () => openPage('settings'), bottom: true, spacer: true,
       fly: [
         { label: 'Aspetto', hint: '', go: settingsTab('aspetto') },
         { label: 'Navigazione', hint: '', go: settingsTab('navigazione') },
@@ -117,7 +115,7 @@
       onfocusout={onBlur}
       onkeydown={(e) => e.key === 'Escape' && (fly = null)}
     >
-      <button class="btn" class:on={it.page && active === it.page} class:late={it.late} aria-label={it.label} aria-expanded={fly === it.key} aria-current={it.page && active === it.page ? 'page' : undefined} onclick={() => pick(it.go)}>
+      <button class="btn" class:on={it.page && active === it.page} aria-label={it.label} aria-expanded={fly === it.key} aria-current={it.page && active === it.page ? 'page' : undefined} onclick={() => pick(it.go)}>
         <Icon name={it.icon} size={18} />
         {#if it.dot}<span class="dot" aria-hidden="true"></span>{/if}
       </button>
@@ -142,7 +140,6 @@
   .btn { position: relative; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: transparent; color: var(--subtle); }
   .btn:hover, .btn.on { background: var(--hover); }
   .btn.on { color: var(--text); }
-  .btn.late { color: var(--late); }
   .dot { position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--late); }
   .sep { flex: none; width: 26px; height: 1px; margin: 6px 0; background: var(--border2); }
   .favs { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: none; }

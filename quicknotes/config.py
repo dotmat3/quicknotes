@@ -7,8 +7,6 @@ import os
 import sys
 from pathlib import Path
 
-from .store import QuickNotesError
-
 
 def home() -> Path:
     return Path(os.environ.get("USERPROFILE") or os.environ.get("HOME") or ".")
@@ -53,10 +51,6 @@ class Config:
         v = self.data.get(key)
         return v if isinstance(v, str) else default
 
-    def _bool(self, key: str, default: bool) -> bool:
-        v = self.data.get(key)
-        return v if isinstance(v, bool) else default
-
     def notes_path(self) -> Path:
         env = os.environ.get("QUICKNOTES_DIR")
         if env:
@@ -83,32 +77,9 @@ class Config:
     def set_ui(self, ui: dict) -> None:
         self.data["ui"] = ui
 
-    def whisper_model(self) -> str:
-        return self._str("whisper_model", "small")
-
-    def language(self) -> str:
-        return self._str("language", "it")
-
-    def keep_audio(self) -> bool:
-        return self._bool("keep_audio", True)
-
-    def transcript_timestamps(self) -> bool:
-        return self._bool("transcript_timestamps", True)
-
-    def set_recording(self, key: str, value) -> None:
-        ok = {
-            "whisper_model": lambda v: v in ("base", "small", "medium"),
-            "language": lambda v: v in ("it", "en", "auto"),
-            "keep_audio": lambda v: isinstance(v, bool),
-            "transcript_timestamps": lambda v: isinstance(v, bool),
-        }.get(key)
-        if not ok or not ok(value):
-            raise QuickNotesError(f"Impostazione non valida: {key} = {value!r}")
-        self.data[key] = value
-
     def hotkeys(self) -> dict[str, str]:
         """Azione → combinazione nel formato "Ctrl+Alt+D". Accetta anche il formato pynput."""
-        out = {"quick_note": "Ctrl+Alt+N", "daily": "Ctrl+Alt+D", "toggle_recording": "Ctrl+Alt+R"}
+        out = {"quick_note": "Ctrl+Alt+N", "daily": "Ctrl+Alt+D"}
         saved = self.data.get("hotkeys")
         if isinstance(saved, dict):
             for key, combo in saved.items():
