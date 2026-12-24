@@ -105,7 +105,7 @@ try {
   const nextId = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}-giornata`;
   const nextPath = join(notes, `${t.getFullYear()}`, pad(t.getMonth() + 1), `${nextId}.md`);
   await page.getByRole('button', { name: 'Giorno successivo' }).click();
-  await page.waitForFunction(() => document.querySelector('.cm-content')?.innerText.trim() === '');
+  await page.waitForSelector('.cm-content .cm-placeholder'); // l'editor vuoto mostra solo il suggerimento
   await page.waitForTimeout(700);
   check(!existsSync(nextPath), 'aprire la nota di domani non crea il file');
   await page.click('.cm-content');
