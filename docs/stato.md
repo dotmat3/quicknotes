@@ -1,11 +1,11 @@
 # Stato del lavoro
 
-Aggiornato al 23 dicembre 2026. Come è costruita l'app è in [architettura.md](architettura.md), le regole di prodotto in [piano-implementazione-design.md](piano-implementazione-design.md), come si pubblica una versione in [rilascio.md](rilascio.md).
+Aggiornato al 24 dicembre 2026. Come è costruita l'app è in [architettura.md](architettura.md), le regole di prodotto in [piano-implementazione-design.md](piano-implementazione-design.md), come si pubblica una versione in [rilascio.md](rilascio.md).
 
 ## Dove siamo
 
-- **Ultima versione pubblicata:** 0.7.0 (23 dicembre 2026, tag `v0.7.0`): azioni rapide di Agenda e Revisione sulla riga della nota, cattura veloce tolta da Agenda, barra laterale ridimensionabile, colori dei progetti con le tessere colorate nella barra laterale, nome di Micio, contatori aggiornati dopo un salvataggio dall'editor, Agenda ridotta a linea del tempo (in ritardo, oggi, in corso; attese e domande a lato; prossimi 7 giorni e da smistare come rimandi; niente più filtro per progetto né pulsante Revisione in testata), vista Azioni rinnovata (solo il titolo in testata, schede con le viste salvate, Raggruppa come menu con la nuova voce Persona, bacheca alta fino al bordo con lo scorrimento in fondo), Rimanda dalla scheda, Annulla dopo ogni modifica da una vista (avviso e Ctrl Z), niente bordino rosso sulle attese ferme (i giorni diventano arancioni), paragrafo «A che punto siamo» nella nota di progetto, riscritto da Claude con lo strumento MCP `update_project_status` e mostrato nella vista Progetto.
-- **Su `main` dopo la 0.7.0, non ancora rilasciato:** pagina con tutti i progetti (titolo Progetti della barra laterale, o Ctrl K › Tutti i progetti) e panoramica via MCP con `list_projects` e `project_overview`. Vengono dal branch `progetti-riepilogo`, unito senza la sezione `## Stato` che l'app avrebbe scritto da sola nelle note di progetto: lo stato resta il paragrafo «A che punto siamo».
+- **Ultima versione:** 0.8.0 (24 dicembre 2026, tag `v0.8.0`): pagina con tutti i progetti (titolo Progetti della barra laterale, o Ctrl K › Tutti i progetti) e panoramica via MCP con `list_projects` e `project_overview`; nota del giorno creata solo quando ci si scrive; registrazione audio tolta dall'interfaccia. Le novità di ogni versione sono in [novita](novita).
+- **Progetti:** la pagina viene dal branch `progetti-riepilogo`, unito senza la sezione `## Stato` che l'app avrebbe scritto da sola nelle note di progetto: lo stato resta il paragrafo «A che punto siamo».
 - **Git:** si lavora su `main`, il ramo principale (fino al 13 novembre si chiamava `rust-tauri`). Il primo `main`, fermo al commit `eb05f3e` della prima versione Python, è nella storia: il codice cancellato si legge con `git show eb05f3e:<percorso>`.
 
 ## Per ripartire
@@ -20,7 +20,7 @@ npm --prefix frontend run build
 node scripts/prova-python.mjs
 ```
 
-**Dati reali:** `~/QuickNotes` e `~/.quicknotes` contengono le note vere dell'utente. Ogni prova deve usare `QUICKNOTES_DIR` e `QUICKNOTES_CONFIG_DIR`, come fanno gli script. Avviare `python -m quicknotes` a mano, senza queste variabili, lavora sulle note vere e crea la nota del giorno.
+**Dati reali:** `~/QuickNotes` e `~/.quicknotes` contengono le note vere dell'utente. Ogni prova deve usare `QUICKNOTES_DIR` e `QUICKNOTES_CONFIG_DIR`, come fanno gli script. Avviare `python -m quicknotes` a mano, senza queste variabili, lavora sulle note vere.
 
 **Con l'app dell'utente aperta:** non va chiusa. Le prove si avviano con `USERNAME=qn-prova` davanti al comando, così l'istanza di prova non finisce nella finestra dell'utente; nella copia di prova mancano solo i tasti globali, già presi.
 
@@ -49,7 +49,7 @@ Se una prova stampa `ERRORI DELLA PAGINA`, va considerata fallita anche quando t
 
 ## Prossimi passi
 
-1. **Dall'utente, sul PC aziendale:** migrare le note vere con la vista Migrazione, usare la 0.6.0 per una settimana, poi regolare le soglie di Agenda e Revisione in `quicknotes/views.py` (2, 7 e 14 giorni).
+1. **Dall'utente, sul PC aziendale:** migrare le note vere con la vista Migrazione, usare la 0.8.0 per una settimana, poi regolare le soglie di Agenda e Revisione in `quicknotes/views.py` (2, 7 e 14 giorni).
 
 ## Da decidere con l'utente
 
