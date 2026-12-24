@@ -53,7 +53,6 @@ Se una prova stampa `ERRORI DELLA PAGINA`, va considerata fallita anche quando t
 
 ## Da decidere con l'utente
 
-- **Registrazione:** non è disponibile nella versione Python (vedi [architettura.md](architettura.md#registrazione-non-disponibile)). Va deciso se portarla, e allora valgono le domande aperte della tappa 12 in [piano-incrementale.md](piano-incrementale.md) (video, fine della registrazione, soglie dello spazio), oppure togliere dall'interfaccia il pulsante Registra, il tasto Ctrl Alt R e le impostazioni che oggi non hanno effetto.
 - **Pulsanti `+` delle pillole:** nascosti lasciano a volte una riga vuota nelle schede; mostrandoli al passaggio del mouse senza riservare spazio, le schede si sposterebbero sotto il puntatore.
 - **Proposte ancora non confermate** in [piano-implementazione-design.md](piano-implementazione-design.md#proposte-non-ancora-confermate), tra cui figlia in ritardo e figlie in Calendario.
 - **Note del giorno vuote:** l'app le crea a ogni avvio e con le frecce, e il Calendario con "Crea la nota del giorno".
@@ -62,7 +61,6 @@ Se una prova stampa `ERRORI DELLA PAGINA`, va considerata fallita anche quando t
 
 Verificati il 13 novembre 2026:
 
-- **Registrazione:** il pulsante Registra della barra laterale aperta non fa nulla; Ctrl Alt R e Registra della striscia compressa mostrano solo un avviso. Il tasto viene comunque tolto alle altre app.
 - **`misura-latenza.mjs`:** il passaggio sulla lista unica di 500 righe non è affidabile. Aspetta che l'ultima riga compaia nel testo dell'editor, ma CodeMirror disegna solo le righe visibili; scorrere in fondo non basta, perché la misura aggiunge righe al file mentre la nota ha ancora modifiche da salvare, e la modifica esterna passa dal controllo del conflitto. A volte si blocca lì, a volte la pagina si chiude all'avvio. Le misure precedenti a quel passaggio sono valide.
 - **Indicizzazione completa** sopra l'obiettivo dei 2 secondi (2,5 s con 1000 note), ma uguale per la 0.4.0 misurata lo stesso giorno: dipende dallo stato del PC. Vedi [architettura.md](architettura.md#limiti-misurabili).
 

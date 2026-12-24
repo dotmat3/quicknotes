@@ -62,12 +62,10 @@ export default async function (page, { notes, pid }) {
     await win.post(tray.hwnd, WM_TRAY, 0, WM_LBUTTONUP);
     assert(await until(async () => (await main())?.visible), 'il clic sinistro sull\'icona riapre la finestra');
 
-    // Ctrl Alt D: nota del giorno. Ctrl Alt R: per ora un avviso.
+    // Ctrl Alt D: nota del giorno.
     await page.keyboard.press('Control+2');
     await win.keys('ctrl+alt+d');
     assert(await until(async () => (await page.locator('main.pane .tab.on .clip').first().innerText()).startsWith('Oggi')), 'Ctrl Alt D apre la nota del giorno');
-    await win.keys('ctrl+alt+r');
-    assert(await until(async () => (await page.locator('.toast').count()) && (await page.locator('.toast').innerText()).includes('registrazione')), 'Ctrl Alt R avvisa che la registrazione non c\'è ancora');
 
     // Menu dell'area di notifica, con il mouse.
     const menuPick = async (label) => {

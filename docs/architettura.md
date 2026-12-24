@@ -103,7 +103,7 @@ In `~/QuickNotes` e `~/.quicknotes` ci sono note e configurazione reali, scritte
 | Rinomina | Cambia `title` (o il primo `# Titolo`, se il frontmatter non lo ha) e il nome del file, che conserva data e ora in testa. I `[[link]]` delle altre note che la citano, per id o per titolo, vengono riscritti; quelli nei blocchi di codice no. La nota del giorno non si rinomina |
 | Elimina | Il file va nel Cestino di Windows. Dove il Cestino non c'è (cartelle di rete) va in `.quicknotes/cestino/`. Le immagini restano. La nota di oggi non si elimina |
 | Sintassi | `@persona`, `#tag`, `#progetto/area`, `- [ ]` con gli stati `[/]`, `[w]`, `[?]`, `[-]`, `[x]`, `due:` (anche `entro:` e `scadenza:`), `scheduled:`, `done:`, `prio:alta|media|bassa` (anche `priorità:`, `priority:` e `high`, `medium`, `low`), `!decisione` (anche `!decision`, `!dec`), `[[id\|Titolo]]`, `[[Titolo]]`, `![[….excalidraw]]` |
-| Audio | `AAAA/MM/audio/<id>-HHMMSS.wav` e righe `🎙️ [Registrazione HH:MM (durata)](file)`, scritti dalla versione Rust. Le righe si leggono, ma i file non si riproducono e **la versione Python non registra**: vedi [Registrazione](#registrazione-non-disponibile) |
+| Audio | `AAAA/MM/audio/<id>-HHMMSS.wav` e righe `🎙️ [Registrazione HH:MM (durata)](file)`, scritti dalla versione Rust. Le righe si leggono, ma i file non si riproducono e **QuickNotes non registra**: vedi [Registrazioni nelle note](#registrazioni-nelle-note) |
 | Trascrizioni | `### Trascrizione HH:MM`, con paragrafi `[mm:ss]`. `parser.recordings` e `parser.transcript_lines` le leggono per Calendario e Ctrl K; una registrazione cade nel giorno della nota che la contiene |
 | Immagini | `images/` accanto alla nota, con `![](images/…)`. Incollate o trascinate: `images/AAAA-MM-GG-HHMMSS.png`. La pagina le carica dal server locale, che serve solo immagini vere dentro la cartella delle note |
 | Indice | File `<note>/.quicknotes/index-v4.db`. Il nome del file è rimasto quello della 0.4.0: la versione dello schema (oggi 7) sta in `PRAGMA user_version`, e se non corrisponde l'indice si ricostruisce. Gli indici delle versioni Rust (`index.db`, `index-v3.db`) non vengono toccati |
@@ -251,13 +251,9 @@ Un solo gatto per tutta l'app, con quattro contesti (`pet/brain.svelte.js`): **a
 
 La finestra principale usa la cornice di Windows: in WinForms una finestra senza cornice non si ridimensiona dai bordi. `shell/TitleBar.svelte` mostra solo il titolo della scheda attiva. La nota rapida è senza cornice e si trascina dall'intestazione (`pywebview-drag-region`).
 
-## Registrazione (non disponibile)
+## Registrazioni nelle note
 
-La registrazione audio con trascrizione era la tappa 12 della versione Rust ([piano-incrementale.md](piano-incrementale.md)), mai completata, e **la versione Python non la ha**. Restano nell'interfaccia alcune tracce:
-
-- il tasto globale **Ctrl Alt R** (`hotkeys.toggle_recording`): l'app lo registra, quindi le altre app non lo ricevono, e premendolo apre la finestra con l'avviso "La registrazione arriva con la tappa dell'audio";
-- **Registra** nella striscia compressa mostra lo stesso avviso; il pulsante **Registra** in fondo alla barra laterale aperta non fa nulla;
-- in Impostazioni › Note e registrazione, modello, lingua e minutaggio si salvano in `config.json` senza effetto.
+QuickNotes non registra audio: il pulsante Registra, il tasto Ctrl Alt R e le impostazioni, che non avevano effetto, sono stati tolti il 24 dicembre 2026. Se `config.json` contiene ancora le loro chiavi (`hotkeys.toggle_recording`, `whisper_model`, `language`, `keep_audio`, `transcript_timestamps`), l'app le ignora.
 
 Le righe delle registrazioni e le trascrizioni già scritte nelle note si leggono e si cercano normalmente. I file audio non si riproducono dall'app: l'Anteprima non ammette `<audio>` e il server locale serve solo immagini.
 

@@ -8,7 +8,7 @@
   import ColorChoice from './ColorChoice.svelte';
   import SettingRow from './SettingRow.svelte';
 
-  const TABS = [['aspetto', 'Aspetto'], ['navigazione', 'Navigazione'], ['azioni', 'Azioni'], ['etichette', 'Colori'], ['note', 'Note e registrazione'], ['claude', 'Claude'], ['info', 'Informazioni']];
+  const TABS = [['aspetto', 'Aspetto'], ['navigazione', 'Navigazione'], ['azioni', 'Azioni'], ['etichette', 'Colori'], ['note', 'Note'], ['claude', 'Claude'], ['info', 'Informazioni']];
   const tab = $derived(app.settingsTab ?? 'aspetto');
 
   let tags = $state([]);
@@ -30,18 +30,6 @@
       await call('set_autostart', { on });
       info.autostart = on;
     } catch (e) {
-      showToast(String(e));
-    }
-  }
-
-  // Le scelte della registrazione vanno in config.json con le chiavi della versione precedente.
-  async function setNotes(field, key, value) {
-    const before = notes[field];
-    notes[field] = value;
-    try {
-      await call('set_notes_setting', { key, value });
-    } catch (e) {
-      notes[field] = before;
       showToast(String(e));
     }
   }
@@ -224,15 +212,6 @@
       <SettingRow label="Note del giorno" desc="Una per giorno, creata quando serve."><span class="mono value">AAAA/MM/AAAA-MM-GG-giornata.md</span></SettingRow>
       <SettingRow label="Sezioni" desc="Nota rapida e nuove azioni scrivono nella loro sezione, creata solo quando serve."><span class="value">Priorità · Note · Trascrizioni</span></SettingRow>
       <SettingRow label="Migrazione a progetti e stati" desc="Per le note scritte prima della 0.6: propone note di progetto e stati, li rivedi e li applichi. Prima si copia la cartella."><button class="btn" onclick={() => openPage('view:migration')}>Apri</button></SettingRow>
-    </div>
-  </section>
-  <section>
-    <h2>Registrazione <span class="note">La registrazione arriva con la prossima tappa: queste scelte sono già salvate</span></h2>
-    <div class="box">
-      <SettingRow label="Modello di trascrizione" desc="Più grande è il modello, più è preciso e lento.">{@render seg('Modello di trascrizione', [['base', 'base'], ['small', 'small'], ['medium', 'medium']], notes.whisperModel, (v) => setNotes('whisperModel', 'whisper_model', v))}</SettingRow>
-      <SettingRow label="Lingua" desc="">{@render seg('Lingua', [['it', 'Italiano'], ['en', 'Inglese'], ['auto', 'Automatica']], notes.language, (v) => setNotes('language', 'language', v))}</SettingRow>
-      <SettingRow label="Conserva il file audio" desc="Il WAV resta accanto alla nota. Se la trascrizione non riesce resta comunque.">{@render toggle('Conserva il file audio', notes.keepAudio, () => setNotes('keepAudio', 'keep_audio', !notes.keepAudio))}</SettingRow>
-      <SettingRow label="Minutaggio cliccabile" desc="Ogni paragrafo trascritto comincia con [mm:ss], che fa ripartire l’audio da lì.">{@render toggle('Minutaggio cliccabile', notes.timestamps, () => setNotes('timestamps', 'transcript_timestamps', !notes.timestamps))}</SettingRow>
     </div>
   </section>
 {:else if tab === 'info' && info}

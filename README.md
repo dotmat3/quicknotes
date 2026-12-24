@@ -85,8 +85,7 @@ tipo di nota, e una combinazione si può salvare come vista.
 Tasti globali, anche con l'app nascosta: **Ctrl+Alt+N** nota rapida, **Ctrl+Alt+D** nota del giorno. Si
 cambiano in `config.json`, sotto `"hotkeys"`.
 
-**La registrazione audio non è disponibile in questa versione.** Il pulsante Registra e Ctrl+Alt+R ci sono
-ancora, ma non registrano; le registrazioni e le trascrizioni già presenti nelle note si leggono e si cercano.
+QuickNotes non registra audio. Le registrazioni e le trascrizioni già presenti nelle note si leggono e si cercano.
 
 ## Struttura dei dati
 
