@@ -129,7 +129,7 @@ class Commands:
         return None
 
     def cmd_read_note(self, id: str):  # noqa: A002 - nome deciso dalla pagina
-        note = self.store.read(id)
+        note = self.store.open_note(id)
         is_daily = note.note_type == "daily" or note.id.endswith("-giornata")
         day = dates.parse_day(note.date) if is_daily else None
         title = dates.daily_title(day) if day else note.title
@@ -144,7 +144,8 @@ class Commands:
         return {
             "id": note.id, "title": title, "tab_title": tab_title, "is_daily": is_daily, "date": note.date,
             "date_label": dates.short_day(parsed) if parsed else "", "path": self.store.rel(note.path),
-            "body": note.body, "people": people, "actions_done": sum(a.done for a in top), "actions_total": len(top),
+            # False: la nota di un giorno in cui non si è ancora scritto. Il file nasce al primo salvataggio.
+            "exists": note.path.exists(), "body": note.body, "people": people, "actions_done": sum(a.done for a in top), "actions_total": len(top),
             "project": self._project_of(note),
             "links_in": self.store.backlinks(note.id),
             # Note citate con `[[link]]` che esistono davvero.
@@ -170,13 +171,12 @@ class Commands:
         return {"id": copy.id, "title": copy.title}
 
     def cmd_daily_note(self, date: str, delta: int):  # noqa: A002
-        """La nota del giorno a `delta` giorni da `date`, creata se manca."""
+        """La nota del giorno a `delta` giorni da `date`. Il file nasce solo quando ci si scrive."""
         day = dates.parse_day(date)
         if day is None:
             raise QuickNotesError("Data non valida")
         day += timedelta(days=delta)
-        note = self.store.daily(day, True)
-        return {"id": note.id, "title": dates.daily_title(day)}
+        return {"id": dates.daily_id(day), "title": dates.daily_title(day)}
 
     def cmd_today_info(self):
         return self.shell.today_info()

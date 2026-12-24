@@ -96,7 +96,7 @@ In `~/QuickNotes` e `~/.quicknotes` ci sono note e configurazione reali, scritte
 | Cartella delle note | `notes_dir` da `~/.quicknotes/config.json`, oppure `QUICKNOTES_DIR` |
 | Configurazione | Stesso file, oppure `QUICKNOTES_CONFIG_DIR`. Le chiavi sconosciute vengono conservate. I tasti in formato pynput (`<ctrl>+<alt>+n`) si convertono alla lettura |
 | Id di una nota | Il nome del file senza estensione |
-| Nota del giorno | `AAAA/MM/AAAA-MM-GG-giornata.md`, senza rinominare nulla |
+| Nota del giorno | `AAAA/MM/AAAA-MM-GG-giornata.md`, senza rinominare nulla. Il file nasce quando ci si scrive: aprire l'app, sfogliare i giorni o cliccare un giorno del Calendario mostra una nota vuota che non esiste ancora (`store.open_note`, `exists: false`) |
 | Meeting e note | `AAAA/MM/AAAA-MM-GG-HHMM-titolo.md` |
 | Progetti | `progetti/<chiave>.md` con `type: project`; le azioni chiuse archiviate vanno in `progetti/<chiave>.archivio.md` |
 | Azioni da smistare | `da-smistare.md` in cima alla cartella, con `type: inbox` |
