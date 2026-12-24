@@ -60,13 +60,7 @@ export async function save(id) {
       // Python non annuncia i salvataggi dall'editor. Se sono cambiate le azioni o le intestazioni (che decidono
       // il progetto), contatori, viste aperte e Micio si aggiornano come per una modifica esterna.
       const changed = outline(text) !== outline(d.base);
-      // `disk`: il server ha tenuto la sezione Stato più recente (un hub riscritto mentre lo si modificava).
-      const saved = res.disk ?? text;
-      d.base = saved;
-      if (saved !== text && !d.dirty) {
-        d.text = saved;
-        applyToViews(id, saved);
-      }
+      d.base = text;
       if (changed) emit('index-updated', 1);
     }
   } catch (e) {

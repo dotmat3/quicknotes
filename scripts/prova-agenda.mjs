@@ -20,28 +20,48 @@ export default async function (page, { notes }) {
   const settle = () => page.waitForTimeout(700);
 
   await page.waitForSelector('.cm-content');
+  // Raggruppa è un menu: si apre, si sceglie la voce.
+  const groupBy = async (label) => {
+    await page.getByRole('button', { name: /^Raggruppa/ }).click();
+    await page.getByRole('menuitemradio', { name: label, exact: true }).click();
+    await page.waitForTimeout(200);
+  };
 
-  // ---- Agenda
+  // ---- Agenda: linea del tempo (in ritardo, oggi, in corso), a lato attese e domande, sotto i rimandi
   await nav('Agenda').click();
   await page.waitForSelector('.sec');
   await settle();
   const titles = await page.locator('.sec-title').allInnerTexts();
-  for (const t of ['Oggi', 'In corso', 'In attesa', 'Domande', 'Prossimi 7 giorni', 'Da smistare']) assert(titles.includes(t), `Agenda ha la sezione ${t}`);
+  for (const t of ['Oggi', 'In corso']) assert(titles.includes(t), `la linea del tempo ha la sezione ${t}`);
+  const boxes = await page.locator('.box-title').allInnerTexts();
+  for (const t of ['In attesa', 'Domande']) assert(boxes.includes(t), `a lato c'è il riquadro ${t}`);
   const agendaText = await page.locator('article').innerText();
   assert(!agendaText.includes('Task EKM fermo') && !agendaText.includes('Rivedere il parser'), 'EKM è in pausa: non compare in Agenda');
-  const inbox = page.locator('section.sec[aria-label="Da smistare"]');
-  assert((await inbox.locator('.act', { hasText: 'Lanciare dedup e filtri' }).count()) === 2, 'i task del daily di 6 giorni fa sono da smistare');
   assert((await page.locator('section.sec[aria-label="Oggi"] .act', { hasText: 'Scrivere il report' }).count()) === 1, 'scheduled: di oggi va in Oggi');
+  const more = (what) => page.locator('button.more', { hasText: what });
+  const nextCount = async () => ((await more('nei prossimi 7 giorni').count()) ? parseInt(await more('nei prossimi 7 giorni').innerText(), 10) : 0);
+  const nextBefore = await nextCount();
+  assert((await more('da smistare').count()) === 1, 'c’è il rimando a quelle da smistare');
 
+  // ---- Da smistare: il rimando apre la Revisione
+  await more('da smistare').click();
+  await page.waitForSelector('.step');
+  await settle();
+  const inbox = page.locator('.step', { hasText: 'Da smistare' });
+  assert((await inbox.locator('.act', { hasText: 'Lanciare dedup e filtri' }).count()) === 2, 'i task del daily di 6 giorni fa sono da smistare');
   await inbox.locator('.act', { hasText: 'Comprare il toner' }).getByRole('button', { name: 'Domani' }).click();
   await settle();
   assert(read(dailyPath(-6)).includes(`- [ ] Comprare il toner scheduled:${iso(day(1))}\n`), 'Domani scrive scheduled: nel file');
-  assert((await page.locator('section.sec[aria-label="Prossimi 7 giorni"] .act', { hasText: 'Comprare il toner' }).count()) === 1, 'e l’azione passa in Prossimi 7 giorni');
-
-  await page.locator('section.sec[aria-label="Da smistare"] .act', { hasText: 'Lanciare dedup e filtri' }).first().getByRole('button', { name: 'Stato' }).click();
+  await inbox.locator('.act', { hasText: 'Lanciare dedup e filtri' }).first().getByRole('button', { name: 'Stato' }).click();
   await page.locator('.pop .opt', { hasText: 'In corso' }).click();
   await settle();
   assert(read(dailyPath(-6)).includes('- [/] Lanciare dedup e filtri\n'), 'lo stato In corso scrive [/]');
+
+  await nav('Agenda').click();
+  await page.waitForSelector('.sec');
+  await settle();
+  assert((await nextCount()) === nextBefore + 1, 'in Agenda il toner passa tra i prossimi 7 giorni');
+  assert((await page.locator('section.sec[aria-label="In corso"] .act', { hasText: 'Lanciare dedup e filtri' }).count()) === 1, 'e Lanciare dedup e filtri sulla linea del tempo, In corso');
 
   const question = page.locator('.act', { hasText: 'Usare bf16' }).first();
   await question.getByRole('button', { name: 'Sposta nel progetto' }).click();
@@ -55,10 +75,10 @@ export default async function (page, { notes }) {
 
   // ---- Barra laterale e Progetto
   const side = page.locator('aside[aria-label="Navigazione"]');
-  assert((await side.locator('.proj-row', { hasText: 'LLM Training' }).count()) === 1, 'la barra laterale elenca i progetti attivi');
-  await side.getByRole('button', { name: /In pausa o chiusi/ }).click();
-  assert((await side.locator('.area-row', { hasText: 'EKM' }).count()) === 1, 'EKM è tra i progetti in pausa');
-  await side.locator('.proj-row', { hasText: 'LLM Training' }).click();
+  assert((await side.locator('.proj-main', { hasText: 'LLM Training' }).count()) === 1, 'la barra laterale elenca i progetti attivi');
+  await side.getByRole('button', { name: /in pausa o chiusi/ }).click();
+  assert((await side.locator('.proj.faded', { hasText: 'EKM' }).count()) === 1, 'EKM è tra i progetti in pausa');
+  await side.locator('.proj-main', { hasText: 'LLM Training' }).click();
   await page.waitForSelector('h1:has-text("LLM Training")');
   await settle();
   const heads = await page.locator('article h2').allInnerTexts();
@@ -107,8 +127,8 @@ export default async function (page, { notes }) {
   // ---- Azioni: raggruppamento per stato e filtro per progetto
   await nav('Azioni').click();
   await page.waitForSelector('.column');
-  assert((await page.locator('button[role=radio][aria-checked=true]', { hasText: 'Progetto' }).count()) === 1, 'Azioni parte raggruppata per progetto');
-  await page.locator('button[role=radio]', { hasText: 'Stato' }).click();
+  assert((await page.getByRole('button', { name: /^Raggruppa/ }).innerText()).includes('Progetto'), 'Azioni parte raggruppata per progetto');
+  await groupBy('Stato');
   await settle();
   const cols = await page.locator('.col-title').allInnerTexts();
   assert(['Da fare', 'In corso', 'In attesa', 'Domande'].every((c) => cols.includes(c)), `colonne per stato: ${cols.join(', ')}`);
@@ -120,7 +140,7 @@ export default async function (page, { notes }) {
   assert((await page.locator('.column .act', { hasText: 'Rilanciare dedup fineweb_edu' }).count()) === 0, 'le annullate senza progetto restano fuori');
 
   // ---- Aggiunta rapida: con un progetto tra i filtri l'azione va nella sua nota; #progetto/area si completa.
-  await page.getByRole('button', { name: /^Nuova azione/ }).click();
+  await page.keyboard.press('n');
   const qa = page.getByRole('dialog', { name: 'Nuova azione' });
   assert((await qa.locator('.foot').innerText()).includes('Finisce in LLM Training'), 'il progetto filtrato è il posto di partenza');
   await page.keyboard.type('Valutare MinHash');
@@ -143,28 +163,28 @@ export default async function (page, { notes }) {
 
   await page.getByRole('button', { name: 'Togli i filtri' }).click();
   await page.getByRole('button', { name: /^Filtri/ }).click();
-  await page.locator('button[role=radio]', { hasText: 'Scadenza' }).click();
+  await groupBy('Scadenza');
 
-  // ---- Da Agenda ad Azioni: ogni sezione apre Azioni con il suo filtro, e il progetto scelto resta.
+  // ---- Da Agenda ad Azioni: ogni sezione della linea del tempo, e il rimando ai prossimi 7 giorni, aprono
+  // Azioni con il loro filtro.
   await nav('Agenda').click();
   await page.waitForSelector('.sec');
   await settle();
-  const inAgenda = Number(await page.locator('.sec[aria-label="In attesa"] .sec-head .n2').innerText());
-  await page.getByRole('button', { name: 'In attesa: tutte in Azioni' }).click();
+  const inAgenda = Number(await page.locator('.sec[aria-label="In corso"] .sec-head .n').innerText());
+  await page.getByRole('button', { name: 'In corso: tutte in Azioni' }).click();
   await page.waitForSelector('.columns');
   await settle();
   const chips = await page.locator('.active .achip').allInnerTexts();
-  assert(chips.length === 1 && chips[0].includes('In attesa'), `il filtro della sezione arriva in Azioni (${chips.join(' | ')})`);
-  const waitingCards = await page.locator('.columns .act').count();
-  assert(waitingCards >= inAgenda && inAgenda > 0, `Azioni le mostra tutte: ${waitingCards}, Agenda ${inAgenda}`);
+  assert(chips.length === 1 && chips[0].includes('In corso'), `il filtro della sezione arriva in Azioni (${chips.join(' | ')})`);
+  const doingCards = await page.locator('.columns .act').count();
+  assert(doingCards >= inAgenda && inAgenda > 0, `Azioni le mostra tutte: ${doingCards}, Agenda ${inAgenda}`);
   await nav('Agenda').click();
   await page.waitForSelector('.sec');
-  await page.locator('.chips .chip', { hasText: 'LLM Training' }).click();
   await settle();
-  await page.getByRole('button', { name: /^Prossimi 7 giorni: tutte in Azioni|^Oggi: tutte in Azioni|^Da smistare: tutte in Azioni/ }).first().click();
+  await more('nei prossimi 7 giorni').click();
   await page.waitForSelector('.columns');
   await settle();
   const chips2 = await page.locator('.active .achip').allInnerTexts();
-  assert(chips2.some((c) => c.includes('LLM Training')), `con un progetto scelto in Agenda il filtro lo porta con sé (${chips2.join(' | ')})`);
+  assert(chips2.length === 1 && chips2[0].includes('Prossimi 7 giorni'), `il rimando apre Azioni sui prossimi 7 giorni (${chips2.join(' | ')})`);
   await page.getByRole('button', { name: 'Togli i filtri' }).click();
 }

@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import threading
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -116,6 +117,9 @@ def _change_line(note: Note, line_no: int, change) -> str:
 
 _UNSET_ARG = object()
 
+# Lunghezza massima del paragrafo di stato di un progetto: tre o quattro frasi.
+SUMMARY_MAX = 600
+
 
 def project_template(name: str, aliases: list[str] | None = None, areas: list[str] | None = None,
                      status: str = "attivo") -> tuple[dict, str]:
@@ -166,6 +170,9 @@ class NoteStore:
         self._read_lock = threading.Lock()
         # Leggi, cambia, scrivi: due modifiche alla stessa nota non si incrociano.
         self.edit_lock = threading.RLock()
+        # Il registro delle modifiche annullabili: per thread, così una scrittura da un altro thread (server MCP,
+        # cattura) non finisce nell'annullamento di un comando della pagina.
+        self._journal = threading.local()
         self._closed = False
 
     def close(self) -> None:
@@ -302,8 +309,39 @@ class NoteStore:
     def _read_path(self, path: Path) -> Note:
         return Note(path, read_text(path), _mtime_ms(path.stat()))
 
+    @contextmanager
+    def journal(self):
+        """Raccoglie, per ogni file scritto dentro il blocco, il testo di prima e quello di dopo: serve ad annullare
+        un comando con `undo`. Fuori dal blocco `save` non registra nulla."""
+        entries: dict[Path, list[str | None]] = {}
+        self._journal.entries = entries
+        try:
+            yield entries
+        finally:
+            self._journal.entries = None
+
+    def undo(self, entries: dict[Path, list[str | None]]) -> list[str]:
+        """Rimette i file com'erano prima del blocco registrato da `journal`, solo se nessuno li ha cambiati dopo.
+        Restituisce gli id delle note toccate."""
+        with self.edit_lock:
+            for path, (_, after) in entries.items():
+                now = read_text(path) if path.exists() else None
+                if now != after:
+                    raise QuickNotesError(f"{path.stem} è cambiata dopo la modifica: non si può più annullare")
+            for path, (before, _) in entries.items():
+                if before is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    self.save(Note(path, before))
+            if any(before is None for before, _ in entries.values()):
+                self.refresh()
+        return [path.stem for path in entries]
+
     def save(self, note: Note) -> None:
         """Scrive la nota su disco in modo atomico e aggiorna l'indice."""
+        entries = getattr(self._journal, "entries", None)
+        if entries is not None and note.path not in entries:
+            entries[note.path] = [read_text(note.path) if note.path.exists() else None, None]
         note.path.parent.mkdir(parents=True, exist_ok=True)
         rel = self.rel(note.path)
         tmp = note.path.with_name(f".tmp-{os.getpid()}-{note.id}.md")
@@ -316,6 +354,8 @@ class NoteStore:
         except OSError:
             tmp.unlink(missing_ok=True)
             raise
+        if entries is not None:
+            entries[note.path][1] = note.text()
         st = note.path.stat()
         with self._write_lock:
             if self._closed:
@@ -396,15 +436,7 @@ class NoteStore:
             if note.body == body:
                 return {"status": "saved"}
             if note.body != base:
-                # Se sul disco è cambiata solo la sezione Stato (la riscrive l'app mentre l'hub è aperto) non è un
-                # conflitto: vale il testo dell'editor, con la sezione Stato di quello sul disco.
-                if parser.without_status(note.body) != parser.without_status(base):
-                    return {"status": "conflict", "disk": note.body}
-                block = edit.status_block_of(note.body)
-                body = edit.with_status_block(body, block) if block is not None else body
-                note.body = body
-                self.save(note)
-                return {"status": "saved", "disk": body}
+                return {"status": "conflict", "disk": note.body}
             note.body = body
             self.save(note)
             return {"status": "saved"}
@@ -790,6 +822,31 @@ class NoteStore:
             note.meta_dirty = True
             self.save(note)
             return note
+
+    def set_project_summary(self, key: str, text: str, today: date) -> dict:
+        """Riscrive il paragrafo «A che punto siamo» della nota di progetto, con la data. Accetta solo un paragrafo
+        breve di testo semplice: azioni, elenchi e decisioni hanno già il loro posto, e una decisione scritta qui
+        sparirebbe alla riscrittura seguente. Restituisce anche il testo di prima, per poterlo recuperare."""
+        lines = text.strip().splitlines()
+        if not lines:
+            raise QuickNotesError("Lo stato del progetto non può essere vuoto")
+        if not all(edit.is_prose(l) for l in lines):
+            raise QuickNotesError("Lo stato del progetto è un solo paragrafo di testo: niente titoli, elenchi, azioni, "
+                                  "tabelle, codice o righe vuote")
+        if parser.DECISION_RE.search(text):
+            raise QuickNotesError("Lo stato del progetto si riscrive: registra la decisione nella nota del giorno e qui "
+                                  "citala senza !decisione")
+        summary = " ".join(" ".join(lines).split())
+        if len(summary) > SUMMARY_MAX:
+            raise QuickNotesError(f"Stato del progetto troppo lungo: {len(summary)} caratteri, il massimo è {SUMMARY_MAX}")
+        summary += f" (aggiornato il {today.strftime('%d/%m/%Y')})"
+        project = self.project(key)
+        with self.edit_lock:
+            note = self.read(project.note_id)
+            previous = edit.status_paragraph(note.body)
+            note.body = edit.with_status_paragraph(note.body, summary)
+            self.save(note)
+        return {"project": project.key, "note_id": note.id, "summary": summary, "previous": previous}
 
     def _hub_insert(self, hub: Note, area: str | None, block: str) -> None:
         """Mette un blocco nella nota di progetto, sotto l'area; un'area nuova entra anche nel frontmatter."""

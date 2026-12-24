@@ -61,9 +61,10 @@ export default async function (page, { notes }) {
   const copies = readdirSync(dirname(notes)).filter((n) => n.startsWith(`${basename(notes)}-copia-`));
   assert(copies.length === 1 && read(join(dirname(notes), copies[0], ...dailyPath(-6).slice(notes.length + 1).split(/[\\/]/))) === before6, 'prima di scrivere si è copiata la cartella');
 
-  assert((await page.locator('aside .proj-row', { hasText: 'LLM Training' }).count()) === 1, 'la barra laterale mostra i progetti nuovi');
+  assert((await page.locator('aside .proj', { hasText: 'LLM Training' }).count()) === 1, 'la barra laterale mostra i progetti nuovi');
   assert((await page.locator('article .proj').count()) === 0, 'dopo la migrazione non resta nulla da proporre');
   await page.getByRole('button', { name: 'Agenda' }).last().click();
-  await page.waitForSelector('.sec');
-  assert((await page.locator('.act', { hasText: 'Serve rifare i filtri' }).locator('.pl', { hasText: 'Domanda' }).count()) === 1, 'in Agenda la domanda ha il suo stato');
+  // La domanda sta a lato: senza nulla in ritardo, oggi o in corso la linea del tempo non ha sezioni.
+  await page.waitForSelector('.side .act');
+  assert((await page.locator('.act', { hasText: 'Serve rifare i filtri' }).getByRole('checkbox', { name: /· Domanda$/ }).count()) === 1, 'in Agenda la domanda ha il suo stato');
 }

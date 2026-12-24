@@ -7,8 +7,8 @@
   import { isoToday } from '../note/editor/rules.js';
   import Icon from '../shell/Icon.svelte';
 
-  // Tutti i progetti: una scheda per progetto attivo, poi quelli in pausa o chiusi. I numeri sono gli stessi della
-  // sezione Stato degli hub e dello strumento MCP list_projects (views.projects_overview).
+  // Tutti i progetti: una scheda per progetto attivo, poi quelli in pausa o chiusi. I numeri sono gli stessi dello
+  // strumento MCP list_projects (views.projects_overview).
   let list = $state(null);
 
   async function load() {

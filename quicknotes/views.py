@@ -8,20 +8,10 @@ from datetime import date, timedelta
 from . import dates, edit, parser
 from .index import Filter
 from .projects import HIDDEN_STATUSES
-from .store import NoteStore, QuickNotesError
+from .store import NoteStore
 
 # Le azioni fatte senza data di completamento possono diventare centinaia: se ne mostrano poche.
 UNDATED_DONE_LIMIT = 30
-
-
-def _clean_text(raw: str, tag: str | None) -> str:
-    display = parser.action_display_text(raw)
-    # L'etichetta è mostrata dalla pillola: nel testo resta solo se è dentro la frase.
-    if tag:
-        marker = f"#{tag}"
-        if display.lower().endswith(marker):
-            return display[:len(display) - len(marker)].rstrip()
-    return display
 
 
 def _children_of(rows: list[dict]) -> dict[tuple[str, int], list[dict]]:
@@ -50,17 +40,22 @@ def _board_item(row: dict, children: dict, today: date) -> dict:
         "status": s["status"], "closed": _closed(s), "due_label": (_label(s["due"], today) or (None,))[0],
     } for s in children.get((row["note_id"], row["line"]), [])), key=lambda s: s["line"])
     tag = row["tags"][0] if row["tags"] else None
+    waiting = _age(row, today, "status_since") if row["status"] == "waiting" else 0
     return {
         "note_id": row["note_id"], "note_title": row["note_title"], "line": row["line"], "raw": row["text"],
-        "text": _clean_text(row["text"], tag), "done": row["done"], "done_on": row["done_on"], "due": row["due"],
+        # Le #etichette restano dove sono scritte: l'interfaccia le mostra come mini pillole dentro il testo.
+        "text": parser.action_display_text(row["text"]), "done": row["done"], "done_on": row["done_on"], "due": row["due"],
         "due_label": label[0] if label else None, "due_level": label[1] if label else None,
         "group": dates.due_group(dates.parse_day(row["due"]), today), "people": row["people"],
         "priority": row["priority"], "status": row["status"], "closed": _closed(row),
         "scheduled": row["scheduled"], "scheduled_label": planned[0] if planned else None,
-        "project": row["project"], "topics": row["topics"], "area": row["area"],
+        "project": row["project"], "project_in_text": row.get("project_in_text", False),
+        "topics": row["topics"], "area": row["area"],
         "project_status": row["project_status"], "is_daily": _is_daily(row), "note_type": row["note_type"],
         "inbox": _is_inbox(row, today),
         "tag": tag or row["project"], "description": row["description"], "subs": subs,
+        # Da quanti giorni è in attesa; oltre WAITING_DAYS l'attesa è segnata.
+        "waiting_days": waiting, "stale": waiting > WAITING_DAYS,
     }
 
 
@@ -267,7 +262,6 @@ def _agenda_item(row: dict, children: dict, today: date, titles: dict) -> dict:
     item = _board_item(row, children, today)
     planned = dates.parse_day(row["scheduled"])
     item["since_days"] = (today - planned).days if planned and planned < today else 0
-    item["waiting_days"] = _age(row, today, "status_since") if row["status"] == "waiting" else 0
     item["age_days"] = _age(row, today)
     item["parent"] = titles.get((row["note_id"], row["parent_line"])) if row["parent_line"] else None
     return item
@@ -326,8 +320,6 @@ def agenda(store: NoteStore, today: date, project: str | None = None, include_pa
     for k in ("today", "doing", "waiting", "question", "inbox"):
         buckets[k].sort(key=by_prio)
     buckets["next"].sort(key=lambda i: (_first_date(i), rank.get(i["priority"], 3)))
-    for i in buckets["waiting"]:
-        i["stale"] = i["waiting_days"] > WAITING_DAYS
     sections = [
         _section("late", "In ritardo", buckets["late"]),
         _section("today", "Oggi", buckets["today"]),
@@ -381,6 +373,7 @@ def project_page(store: NoteStore, slug: str, today: date) -> dict:
     done_recent = sum(1 for r in rows if r["done"] and r["done_on"] and r["done_on"] >= dates.iso(today - timedelta(days=6)))
     return {
         "key": p.key, "title": p.title, "status": p.status, "aliases": p.aliases, "areas": p.areas,
+        "summary": edit.status_paragraph(store.read(p.note_id).body),
         "hub_id": p.note_id, "archive_id": archive, "open": len(items),
         "closed_in_hub": sum(1 for r in rows if _closed(r) and r["note_id"] == p.note_id and r["parent_line"] is None),
         "done_week": done_recent, "groups": areas, "waiting": waiting, "questions": questions,
@@ -395,7 +388,7 @@ NEXT_COUNT = 3  # le azioni da fare per prime, nel riepilogo
 
 
 def _summary(store: NoteStore, p: dict, rows: list[dict], today: date) -> dict:
-    """Il riepilogo di un progetto: lo stesso nella pagina Progetti, nella sezione Stato dell'hub e via MCP.
+    """Il riepilogo di un progetto: lo stesso nella pagina Progetti e via MCP.
     Le azioni aperte sono quelle di primo livello, come nella vista Progetto; le fatte contano anche le figlie."""
     keys = {(r["note_id"], r["line"]) for r in rows}
     top = [r for r in rows if r["parent_line"] is None or (r["note_id"], r["parent_line"]) not in keys]
@@ -457,64 +450,6 @@ def project_overview(store: NoteStore, slug: str, today: date) -> dict:
     summary = _summary(store, row, rows, today)
     # Dove i nomi coincidono vale il dettaglio: `waiting` e `questions` sono gli elenchi, non i conteggi.
     return {**summary, **page}
-
-
-def _day(iso: str | None) -> str:
-    return f"{iso[8:10]}/{iso[5:7]}/{iso[:4]}" if iso else ""
-
-
-def _plural(n: int, one: str, many: str) -> str:
-    return f"{n} {one if n == 1 else many}"
-
-
-def status_markdown(s: dict) -> str:
-    """La sezione Stato dell'hub. Solo date assolute: il testo cambia quando cambiano i dati, non ogni giorno."""
-    counts = [f"**{_plural(s['open'], 'aperta', 'aperte')}**"]
-    if s["late"]:
-        counts.append(f"{s['late']} in ritardo")
-    if s["waiting"]:
-        counts.append(f"{s['waiting']} in attesa")
-    if s["questions"]:
-        counts.append(_plural(s["questions"], "domanda", "domande"))
-    counts.append(f"{_plural(s['done_week'], 'fatta', 'fatte')} negli ultimi 7 giorni")
-    out = ["## Stato", "", "_Scritta da QuickNotes: si aggiorna da sola, le modifiche a mano vengono sovrascritte._", "",
-           "- " + " · ".join(counts)]
-    if s["open_by_area"]:
-        out.append("- Aree: " + " · ".join(f"{a or 'senza area'} {n}" for a, n in s["open_by_area"].items()))
-    if s["last_activity"]:
-        out.append(f"- Ultima attività: {_day(s['last_activity'])}")
-    if s["next"]:
-        out += ["", "**Da fare adesso**", ""]
-        for n, a in enumerate(s["next"], 1):
-            when = (f"scaduta il {_day(a['due'])}" if a["late"] else f"entro il {_day(a['due'])}" if a["due"]
-                    else f"pianificata il {_day(a['scheduled'])}" if a["scheduled"] else "")
-            extra = " · ".join(x for x in (a["area"], "in corso" if a["status"] == "doing" else "", when) if x)
-            out.append(f"{n}. {a['text']}" + (f" · {extra}" if extra else ""))
-    if s["last_decision"]:
-        d = s["last_decision"]
-        out += ["", f"**Ultima decisione** ({_day(d['date'][:10]) if d['date'] else 'senza data'}): {d['text']}"]
-    return "\n".join(out)
-
-
-def refresh_status_sections(store: NoteStore, today: date) -> list[str]:
-    """Riscrive la sezione Stato degli hub il cui riepilogo è cambiato e restituisce i loro id. Chiamata dopo
-    ogni aggiornamento dell'indice: la seconda volta non trova nulla da cambiare, quindi non gira in tondo."""
-    changed = []
-    for s in projects_overview(store, today):
-        if not s["hub_id"]:
-            continue
-        block = status_markdown(s)
-        with store.edit_lock:
-            try:
-                note = store.read(s["hub_id"])
-            except QuickNotesError:
-                continue
-            if edit.status_block_of(note.body) == block:
-                continue
-            note.body = edit.with_status_block(note.body, block)
-            store.save(note)
-        changed.append(note.id)
-    return changed
 
 
 def _dup_key(text: str) -> str:

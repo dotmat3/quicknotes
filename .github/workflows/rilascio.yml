@@ -1,0 +1,139 @@
+# Prova l'app a ogni pull request e pubblica la release quando su main arriva una versione nuova.
+# Come si prepara una versione: docs/rilascio.md
+name: Rilascio
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Su main un'esecuzione alla volta, senza interromperla mentre pubblica.
+concurrency:
+  group: rilascio-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  versione:
+    name: Versione
+    runs-on: ubuntu-latest
+    outputs:
+      versione: ${{ steps.leggi.outputs.versione }}
+      nuova: ${{ steps.leggi.outputs.nuova }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: leggi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versione=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' quicknotes/__init__.py)
+          interfaccia=$(jq -r .version frontend/package.json)
+          if ! [[ "$versione" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Versione non valida in quicknotes/__init__.py: '$versione'"; exit 1
+          fi
+          if [ "$versione" != "$interfaccia" ]; then
+            echo "::error::Versioni diverse: $versione in quicknotes/__init__.py, $interfaccia in frontend/package.json"; exit 1
+          fi
+          # Un elenco vuoto è una risposta valida; un errore di rete ferma tutto invece di sembrare "versione nuova".
+          pubblicate=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name')
+          if grep -qxF "v$versione" <<< "$pubblicate"; then
+            nuova=false
+            echo "La $versione è già pubblicata." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            nuova=true
+            if [ ! -s "docs/novita/v$versione.md" ]; then
+              echo "::error::La $versione non è ancora pubblicata e mancano le novità in docs/novita/v$versione.md"; exit 1
+            fi
+            echo "La $versione è nuova: si pubblica quando arriva su main." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "versione=$versione" >> "$GITHUB_OUTPUT"
+          echo "nuova=$nuova" >> "$GITHUB_OUTPUT"
+
+  prova:
+    name: Prove e zip su Windows
+    needs: versione
+    if: github.event_name == 'pull_request' || needs.versione.outputs.nuova == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          # L'ultima 3.12 con l'embeddable per Windows su python.org: costruisci.py scarica la stessa versione.
+          python-version: '3.12.10'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Librerie
+        run: |
+          python -m venv .venv
+          .venv/Scripts/python -m pip install --quiet -r requirements.txt
+          cd frontend && npm ci
+      - name: Test Python
+        run: .venv/Scripts/python -m unittest discover -s tests
+      - name: Test dell'interfaccia
+        run: cd frontend && npx vitest run
+      - name: Zip
+        run: node scripts/rilascio.mjs
+      - name: Verifica.cmd dallo zip estratto
+        env:
+          VERSIONE: ${{ needs.versione.outputs.versione }}
+          QUICKNOTES_DIR: ${{ runner.temp }}/verifica/note
+          QUICKNOTES_CONFIG_DIR: ${{ runner.temp }}/verifica/cfg
+        run: |
+          .venv/Scripts/python -m zipfile -e "rilasci/v$VERSIONE/QuickNotes.zip" "$RUNNER_TEMP/estratta"
+          "$RUNNER_TEMP/estratta/QuickNotes/python/python.exe" -m quicknotes verifica
+      - name: Prova dell'app estratta dallo zip
+        run: |
+          QN_PYTHON="$RUNNER_TEMP/estratta/QuickNotes/python/pythonw.exe" node scripts/prova-python.mjs "$RUNNER_TEMP/app.png"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rilascio
+          path: rilasci/v${{ needs.versione.outputs.versione }}/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: foto-app
+          path: ${{ runner.temp }}/app.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  pubblica:
+    name: Pubblica la release
+    needs: [versione, prova]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.versione.outputs.nuova == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: rilascio
+          path: rilascio
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSIONE: ${{ needs.versione.outputs.versione }}
+        run: |
+          # Nel frattempo qualcuno può averla pubblicata a mano: vale la sua.
+          pubblicate=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.draft | not) | .tag_name')
+          if grep -qxF "v$VERSIONE" <<< "$pubblicate"; then
+            echo "La $VERSIONE è già pubblicata: non faccio nulla." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          # Un tag senza release può indicare un altro commit: la release avrebbe uno zip diverso dal suo codice.
+          tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSIONE" --jq '.[].ref')
+          if grep -qxF "refs/tags/v$VERSIONE" <<< "$tag"; then
+            echo "::error::Esiste già il tag v$VERSIONE senza una release: va tolto o usato a mano."; exit 1
+          fi
+          gh release create "v$VERSIONE" rilascio/QuickNotes.zip --target "$GITHUB_SHA" \
+            --title "QuickNotes $VERSIONE" --notes-file rilascio/note-release.md --latest
+          echo "Pubblicata: https://github.com/$GH_REPO/releases/tag/v$VERSIONE" >> "$GITHUB_STEP_SUMMARY"

@@ -24,10 +24,11 @@ writeFileSync(dailyPath, `---\ntype: daily\ntitle: Giornata\ndate: ${today}\n---
 writeFileSync(meetingPath, `---\r\ntype: meeting\r\ntitle: Kickoff cliente\r\npeople: [Laura]\r\n---\r\nNe parliamo [[${today}-giornata|oggi]] con @Laura #clientex\r\n`);
 
 const python = resolve(process.env.QN_PYTHON ?? '.venv/Scripts/python.exe');
-const child = spawn(python, ['-m', 'quicknotes'], {
+// La porta di CDP passa da pywebview: sul Windows di GitHub WebView2 non tiene conto di WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
+const avvio = "import webview; webview.settings['REMOTE_DEBUGGING_PORT'] = 9334; from quicknotes.__main__ import main; main()";
+const child = spawn(python, ['-c', avvio], {
   cwd: resolve('.'),
-  env: { ...process.env, QUICKNOTES_DIR: notes, QUICKNOTES_CONFIG_DIR: join(work, 'cfg'),
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9334' },
+  env: { ...process.env, QUICKNOTES_DIR: notes, QUICKNOTES_CONFIG_DIR: join(work, 'cfg') },
   stdio: 'ignore',
 });
 let exited = false;
@@ -129,6 +130,8 @@ try {
 } catch (e) {
   failures.push(String(e));
   console.log('ERRORE:', e);
+  console.log(exited ? 'L\'app si è chiusa da sola.' : 'L\'app è ancora in esecuzione.');
+  try { console.log(`Registro dell'app:\n${readFileSync(join(work, 'cfg', 'quicknotes.log'), 'utf8')}`); } catch { console.log('Nessun registro dell\'app.'); }
 } finally {
   if (!exited) child.kill();
 }

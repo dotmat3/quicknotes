@@ -389,7 +389,8 @@ function build(view, focused, tagColor) {
       for (const m of text.matchAll(TAG)) {
         if (skip(m.index)) continue;
         const color = done ? undefined : `color:${tagColor(m[1])}`;
-        decos.push(Decoration.mark({ class: 'cm-tag', attributes: { 'data-tag': m[1], ...CTRL, ...(color ? { style: color } : {}) } }).range(line.from + m.index, line.from + m.index + m[0].length));
+        // Una mini pillola; sulla riga del cursore il bordo sparisce ma lo spazio resta, così il testo non si sposta.
+        decos.push(Decoration.mark({ class: lineActive ? 'cm-tag tag-chip cm-tag-edit' : 'cm-tag tag-chip', attributes: { 'data-tag': m[1], ...CTRL, ...(color ? { style: color } : {}) } }).range(line.from + m.index, line.from + m.index + m[0].length));
       }
       for (const m of text.matchAll(WIKI)) {
         if (m[1] || skip(m.index)) continue;
@@ -420,7 +421,7 @@ function build(view, focused, tagColor) {
         if (lineActive) decos.push(mark('cm-date-raw').range(a, b));
         else {
           const { label, level } = dueLabel(m[1]);
-          replace(a, b, Decoration.replace({ widget: new LabelWidget(`cm-sched ${done ? 'done' : level}`, `◷ ${label}`) }));
+          replace(a, b, Decoration.replace({ widget: new LabelWidget(`cm-sched ${done ? 'done' : level}`, label) }));
         }
       }
       for (const m of text.matchAll(PRIO)) {
@@ -447,32 +448,7 @@ function build(view, focused, tagColor) {
       }
     }
   }
-  // La sezione Stato di un hub: un riquadro tenue, senza i due commenti che la delimitano (tornano visibili con il
-  // cursore sopra, per poterla togliere).
-  const span = statusSpan(doc);
-  if (span) {
-    for (let n = span[0]; n <= span[1]; n++) {
-      const line = doc.line(n);
-      const edge = n === span[0] ? ' cm-status-first' : n === span[1] ? ' cm-status-last' : '';
-      decos.push(lineDeco(`cm-status${edge}`).range(line.from));
-      if ((n === span[0] || n === span[1]) && !active.has(n)) replace(line.from, line.to);
-    }
-  }
   return { decorations: Decoration.set(decos, true), atomic: Decoration.set(atomic, true) };
-}
-
-// Le righe (da 1) dei due commenti della sezione Stato; sta in cima alla nota, quindi basta guardare le prime righe.
-const STATUS_START = '<!-- quicknotes:stato -->';
-const STATUS_END = '<!-- /quicknotes:stato -->';
-function statusSpan(doc) {
-  const limit = Math.min(doc.lines, 300);
-  let start = 0;
-  for (let n = 1; n <= limit; n++) {
-    const text = doc.line(n).text.trim();
-    if (!start && text === STATUS_START) start = n;
-    else if (start && text === STATUS_END) return [start, n];
-  }
-  return null;
 }
 
 class WikiWidget extends WidgetType {

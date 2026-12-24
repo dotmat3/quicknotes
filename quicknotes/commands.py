@@ -19,6 +19,10 @@ if TYPE_CHECKING:
 
 RELEASES = "https://github.com/dotmat3/quicknotes/releases"
 
+# Le modifiche alle azioni fatte dalle viste: l'ultima si può annullare (avviso con Annulla, Ctrl Z).
+UNDOABLE = {"set_action_done", "complete_action", "set_action_field", "set_action_status", "set_scheduled",
+            "move_action", "postpone_late"}
+
 
 def _snake(name: str) -> str:
     return re.sub(r"(?<!^)([A-Z])", r"_\1", name).lower()
@@ -29,6 +33,7 @@ class Commands:
         self.shell = shell
         self.store = shell.store
         self.config = shell.config
+        self._undo: dict | None = None
 
     def dispatch(self, command: str, args: dict | None) -> dict:
         """Una chiamata della pagina: `{ok}`, `{err}` con un messaggio da mostrare, o `{missing}`."""
@@ -37,7 +42,13 @@ class Commands:
             return {"missing": True}
         try:
             kwargs = {_snake(k): v for k, v in (args or {}).items()}
-            return {"ok": func(**kwargs)}
+            if command not in UNDOABLE:
+                return {"ok": func(**kwargs)}
+            with self.store.journal() as entries:
+                result = func(**kwargs)
+            if entries:
+                self._undo = entries
+            return {"ok": result}
         except QuickNotesError as e:
             return {"err": str(e)}
         except Exception as e:  # noqa: BLE001 - qualsiasi errore va mostrato nella pagina, non perso
@@ -279,6 +290,16 @@ class Commands:
         if r["archived"]:
             self.shell.emit("index-updated", 2)
         return {**r, "ids": [self.store.project(project).note_id] + ([r["archive_id"]] if r["archive_id"] else [])}
+
+    def cmd_undo(self):
+        """Annulla l'ultima modifica alle azioni fatta da una vista, se i file non sono cambiati nel frattempo.
+        Restituisce gli id delle note rimesse com'erano."""
+        if not self._undo:
+            raise QuickNotesError("Niente da annullare")
+        entries, self._undo = self._undo, None
+        ids = self.store.undo(entries)
+        self.shell.emit("index-updated", len(ids))
+        return {"ids": ids}
 
     def cmd_projects(self):
         return self.store.project_rows()

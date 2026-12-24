@@ -5,7 +5,7 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-from quicknotes import dates, edit
+from quicknotes import dates, edit, views
 from quicknotes.index import Filter
 from quicknotes.store import NoteStore, QuickNotesError, StaleLine
 
@@ -26,7 +26,8 @@ def d(s: str) -> date:
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self.tmp.name)
+        # Come fa NoteStore: la cartella temporanea può avere un nome corto (RUNNER~1) o essere un collegamento.
+        self.dir = Path(self.tmp.name).resolve()
         self.store = NoteStore(self.dir)
 
     def tearDown(self):
@@ -67,6 +68,21 @@ class Risoluzione(Base):
         self.assertIsNone(a["Comprare il caffè"]["project"])
         self.assertEqual(a["Dedup fineweb_edu"]["area"], "dedup", "nella nota di progetto l'area viene dal ### dedup")
         self.assertEqual(a["Rivedere il parser"]["project"], "ekm", "chiave dal titolo, senza campo project")
+
+    def test_progetto_scritto_nella_riga(self):
+        """Serve all'interfaccia: la pillola del progetto compare solo se il progetto non è già scritto."""
+        self.setup_notes()
+        self.write("2026/11/2026-11-05-giornata.md", "---\ntype: daily\ndate: 2026-11-05\n---\n"
+                   "- [ ] Con alias #llm\n- [ ] Con area #mario #ekm\n")
+        self.store.refresh()
+        a = self.by_text()
+        written = {t: a[t]["project_in_text"] for t in ("Lanciare dedup e filtri", "Controllare #filter",
+                                                       "Riga a parte #ekm", "Esplicita #llm-training/eval",
+                                                       "Con alias #llm", "Con area #mario #ekm", "Comprare il caffè")}
+        self.assertEqual(written, {"Lanciare dedup e filtri": False, "Controllare #filter": False,
+                                   "Riga a parte #ekm": True, "Esplicita #llm-training/eval": True,
+                                   "Con alias #llm": True, "Con area #mario #ekm": True, "Comprare il caffè": False})
+        self.assertEqual(a["Con area #mario #ekm"]["area"], "mario", "l'altra etichetta resta un'area")
 
     def test_frontmatter_della_nota(self):
         self.write("note/argomento.md", "---\ntitle: Dedup fineweb_edu OOM\nproject: llm-training\n---\n- [ ] Ridurre i batch\n")
@@ -361,12 +377,11 @@ class AggiuntaRapida(Base):
 
 
 class Riepilogo(Base):
-    """La panoramica dei progetti e la sezione Stato scritta nell'hub."""
+    """La panoramica dei progetti: pagina Progetti e MCP."""
 
     TODAY = date(2026, 11, 8)
 
     def test_panoramica(self):
-        from quicknotes import views
         self.setup_notes()
         p = {x["key"]: x for x in views.projects_overview(self.store, self.TODAY)}["llm-training"]
         self.assertEqual((p["open"], p["late"], p["done_week"]), (5, 0, 2), "aperte di primo livello, fatte anche figlie")
@@ -376,57 +391,60 @@ class Riepilogo(Base):
         self.assertEqual(sum(p["activity"]), 3, "due fatte e una riga di log nei 14 giorni")
         self.assertEqual(len(p["next"]), views.NEXT_COUNT)
 
-    def test_sezione_stato_non_cambia_le_azioni(self):
-        from quicknotes import views
+
+class ParagrafoDiStato(Base):
+    HEAD = "## A che punto siamo\n\n"
+
+    def body(self) -> str:
+        return self.store.read("llm-training").body
+
+    def test_si_crea_in_cima_e_il_resto_non_cambia(self):
         self.setup_notes()
-        before = sorted(a["text"] for a in self.store.actions(status="all"))
-        logs = len(self.store.logs("llm-training"))
-        self.assertEqual(sorted(views.refresh_status_sections(self.store, self.TODAY)), ["ekm", "llm-training"])
-        hub = self.text("progetti/llm-training.md")
-        self.assertTrue(hub.split("---\n", 2)[2].startswith("<!-- quicknotes:stato -->\n## Stato\n"), "in cima al corpo")
-        self.assertIn("- **5 aperte** · 2 fatte negli ultimi 7 giorni", hub)
-        self.assertIn("1. Dedup fineweb_edu · dedup", hub)
-        self.assertEqual(sorted(a["text"] for a in self.store.actions(status="all")), before,
-                         "le azioni citate nella sezione non diventano azioni nuove")
-        self.assertEqual(len(self.store.logs("llm-training")), logs, "né righe di log")
-        self.assertEqual(views.refresh_status_sections(self.store, self.TODAY), [], "la seconda volta non cambia nulla")
+        before = self.body()
+        r = self.store.set_project_summary("llm-training", "Import quasi finito.", d("2026-12-21"))
+        self.assertIsNone(r["previous"])
+        self.assertEqual(self.body(), self.HEAD + "Import quasi finito. (aggiornato il 21/12/2026)\n\n" + before)
 
-    def test_stato_si_aggiorna_e_resta_unica(self):
-        from quicknotes import views
+    def test_la_seconda_volta_sostituisce(self):
         self.setup_notes()
-        views.refresh_status_sections(self.store, self.TODAY)
-        body = self.store.read("llm-training").body
-        self.store.update_body("llm-training", body.replace("- [ ] Dedup fineweb_edu", "- [x] Dedup fineweb_edu done:2026-11-08"))
-        self.assertEqual(views.refresh_status_sections(self.store, self.TODAY), ["llm-training"])
-        hub = self.text("progetti/llm-training.md")
-        self.assertEqual(hub.count("<!-- quicknotes:stato -->"), 1)
-        self.assertIn("- **4 aperte** · 3 fatte negli ultimi 7 giorni", hub)
+        before = self.body()
+        self.store.set_project_summary("llm-training", "Import quasi finito.", d("2026-12-21"))
+        r = self.store.set_project_summary("LLM", "Import finito.\nOra il cliente.", d("2026-12-24"))
+        self.assertEqual(r["previous"], "Import quasi finito. (aggiornato il 21/12/2026)", "per poterlo recuperare")
+        self.assertEqual(r["summary"], "Import finito. Ora il cliente. (aggiornato il 24/12/2026)")
+        self.assertEqual(self.body(), self.HEAD + r["summary"] + "\n\n" + before)
 
-    def test_salvataggio_con_stato_riscritto_non_e_un_conflitto(self):
-        from quicknotes import views
+    def test_quello_che_l_utente_aggiunge_nella_sezione_resta(self):
+        mine = "- [ ] Mia azione\n\nMio appunto.\n\n## Prossime azioni\n- [ ] Altra\n"
+        for old in ("Vecchio stato\nsu due righe.\n", ""):
+            with self.subTest(old=old):
+                self.write("progetti/ekm.md", "---\ntype: project\ntitle: EKM\n---\nIntro.\n\n" + self.HEAD + old + mine)
+                self.store.refresh()
+                self.store.set_project_summary("ekm", "Nuovo.", d("2026-12-24"))
+                self.assertEqual(self.store.read("ekm").body,
+                                 "Intro.\n\n" + self.HEAD + "Nuovo. (aggiornato il 24/12/2026)\n\n" + mine)
+
+    def test_dopo_il_titolo_della_nota_e_con_gli_a_capo_di_windows(self):
+        self.write("progetti/ekm.md", "---\r\ntype: project\r\ntitle: EKM\r\n---\r\n# EKM\r\nIntro.\r\n")
+        self.store.refresh()
+        self.store.set_project_summary("ekm", "Fermo.", d("2026-12-24"))
+        with open(self.dir / "progetti/ekm.md", encoding="utf-8", newline="") as f:
+            self.assertTrue(f.read().endswith("---\r\n# EKM\r\n\r\n## A che punto siamo\r\n\r\n"
+                                              "Fermo. (aggiornato il 24/12/2026)\r\n\r\nIntro.\r\n"))
+
+    def test_rifiuta_quello_che_farebbe_crescere_la_nota(self):
         self.setup_notes()
-        views.refresh_status_sections(self.store, self.TODAY)
-        base = self.store.read("llm-training").body
-        # Mentre l'hub è aperto nell'editor, l'app riscrive la sezione Stato.
-        self.store.update_body("llm-training", edit.with_status_block(base, "## Stato\n\n- nuovo riepilogo"))
-        mine = base.replace("Addestrare il modello.", "Addestrare il modello, in due fasi.")
-        r = self.store.save_if_unchanged("llm-training", base, mine)
-        self.assertEqual(r["status"], "saved")
-        hub = self.store.read("llm-training").body
-        self.assertIn("in due fasi", hub)
-        self.assertIn("- nuovo riepilogo", hub, "resta la sezione Stato più recente")
-        other = base.replace("## Obiettivo", "## Scopo")
-        self.assertEqual(self.store.save_if_unchanged("llm-training", base, other)["status"], "conflict",
-                         "una modifica vera sul disco resta un conflitto")
+        before = self.text("progetti/llm-training.md")
+        for bad in ("", "  \n", "Uno.\n\nDue.", "- [ ] Azione", "Testo\n- punto", "1. punto", "## Titolo", "> citazione",
+                    "```\ncodice", "| a | b |", "Scelto il CSV !decisione", "x" * 601):
+            with self.subTest(bad=bad[:20]), self.assertRaises(QuickNotesError):
+                self.store.set_project_summary("llm-training", bad, d("2026-12-24"))
+        with self.assertRaises(QuickNotesError):
+            self.store.set_project_summary("sconosciuto", "Testo.", d("2026-12-24"))
+        self.assertEqual(self.text("progetti/llm-training.md"), before)
 
-
-class SezioneStato(unittest.TestCase):
-    def test_inserisci_sostituisci_togli(self):
-        body = "# Titolo\n\n## Obiettivo\n"
-        one = edit.with_status_block(body, "## Stato\n- a")
-        self.assertEqual(one, "# Titolo\n\n<!-- quicknotes:stato -->\n## Stato\n- a\n<!-- /quicknotes:stato -->\n\n## Obiettivo\n")
-        two = edit.with_status_block(one, "## Stato\n- b")
-        self.assertEqual(two, one.replace("- a", "- b"))
-        self.assertEqual(edit.with_status_block(two, None), body)
-        self.assertEqual(edit.status_block_of(two), "## Stato\n- b")
-        self.assertEqual(edit.with_status_block("## Obiettivo\n", "x"), "<!-- quicknotes:stato -->\nx\n<!-- /quicknotes:stato -->\n\n## Obiettivo\n")
+    def test_la_pagina_del_progetto_lo_mostra(self):
+        self.setup_notes()
+        self.assertIsNone(views.project_page(self.store, "llm-training", d("2026-12-24"))["summary"])
+        r = self.store.set_project_summary("llm-training", "Import finito.", d("2026-12-24"))
+        self.assertEqual(views.project_page(self.store, "llm-training", d("2026-12-24"))["summary"], r["summary"])

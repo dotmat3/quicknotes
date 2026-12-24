@@ -34,11 +34,6 @@ STATUS_OF_MARK = {" ": "todo", "/": "doing", "w": "waiting", "?": "question", "-
 MARK_OF_STATUS = {v: k for k, v in STATUS_OF_MARK.items()}
 STATUSES = ("todo", "doing", "waiting", "question", "cancelled", "done")
 CLOSED = ("done", "cancelled")
-# La sezione Stato delle note di progetto: la scrive QuickNotes tra questi due commenti e il parser la salta, come
-# un blocco di codice. Così i numeri, le azioni citate e le loro @persone e #etichette non diventano azioni, log o
-# collegamenti doppi.
-STATUS_START = "<!-- quicknotes:stato -->"
-STATUS_END = "<!-- /quicknotes:stato -->"
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 # `🎙️ [Registrazione 15:02 (12:30)](audio/nota-150200.wav)`, la riga scritta alla fine di una registrazione.
 RECORDING_RE = re.compile(r"\[Registrazione (\d{1,2}:\d{2})(?: \((\d{1,2}(?::\d{2}){1,2})\))?\]\(([^)]*)\)")
@@ -332,16 +327,9 @@ def extract(body: str) -> Extracted:
     top: tuple[int, int] | None = None  # indice e rientro dell'ultima azione di primo livello
     describing: int | None = None  # indice dell'azione che può ancora ricevere righe di descrizione
     stack: list[tuple[int, str]] = []  # intestazioni aperte: (livello, testo)
-    in_status = False
 
     for idx, line in enumerate(lines):
         line_no = idx + 1
-        if not in_fence and line.strip() in (STATUS_START, STATUS_END):
-            in_status = line.strip() == STATUS_START
-            top = describing = None
-            continue
-        if in_status:
-            continue
         if is_fence(line):
             in_fence = not in_fence
             top = describing = None
@@ -417,27 +405,6 @@ def extract(body: str) -> Extracted:
     result.people = _dedupe(result.people)
     result.tags = _dedupe(result.tags)
     return result
-
-
-def status_span(lines: list[str]) -> tuple[int, int] | None:
-    """(prima, ultima) riga, da 0, della sezione Stato con i suoi due commenti; None se manca o è aperta."""
-    start = next((i for i, line in enumerate(lines) if line.strip() == STATUS_START), None)
-    if start is None:
-        return None
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].strip() == STATUS_END), None)
-    return (start, end) if end is not None else None
-
-
-def without_status(body: str) -> str:
-    """Il testo senza la sezione Stato: per la ricerca e per capire se due versioni differiscono solo lì."""
-    lines = body.split("\n")
-    span = status_span(lines)
-    if span is None:
-        return body
-    rest = lines[span[1] + 1:]
-    while rest and not rest[0].strip():
-        rest = rest[1:]
-    return "\n".join(lines[:span[0]] + rest)
 
 
 def first_h1(body: str) -> str | None:
