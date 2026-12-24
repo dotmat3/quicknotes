@@ -3,7 +3,7 @@
 // Uso: node scripts/prova-python.mjs [foto.png]   (prima: cd frontend && npm run build)
 // Con QN_PYTHON=<cartella portatile>/python/pythonw.exe prova la cartella portatile al posto della venv.
 import { execSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -99,6 +99,21 @@ try {
     return { rel, status: back.status, type: back.headers.get('content-type') };
   }, meetingId);
   check(img.rel.startsWith('images/') && img.status === 200 && img.type === 'image/png', `immagine salvata e servita ${JSON.stringify(img)}`);
+
+  // Sfogliare i giorni non crea file: la nota di domani nasce solo quando ci si scrive.
+  const t = new Date(y, now.getMonth(), now.getDate() + 1);
+  const nextId = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}-giornata`;
+  const nextPath = join(notes, `${t.getFullYear()}`, pad(t.getMonth() + 1), `${nextId}.md`);
+  await page.getByRole('button', { name: 'Giorno successivo' }).click();
+  await page.waitForFunction(() => document.querySelector('.cm-content')?.innerText.trim() === '');
+  await page.waitForTimeout(700);
+  check(!existsSync(nextPath), 'aprire la nota di domani non crea il file');
+  await page.click('.cm-content');
+  await page.keyboard.type('domani si parte');
+  for (let i = 0; i < 20 && !existsSync(nextPath); i++) await page.waitForTimeout(250);
+  check(existsSync(nextPath) && readFileSync(nextPath, 'utf8').endsWith('domani si parte'), 'scrivendoci la nota nasce');
+  await page.getByRole('button', { name: 'Giorno precedente' }).click();
+  await page.waitForFunction(() => document.querySelector('.cm-content')?.innerText.includes('@Giulia'));
 
   if (shot) await page.screenshot({ path: shot });
   check(errors.length === 0, `nessun errore nella pagina${errors.length ? ': ' + errors.join(' | ') : ''}`);

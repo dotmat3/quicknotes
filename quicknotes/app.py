@@ -259,8 +259,7 @@ class Shell:
     # ---- dati per la pagina
     def today_info(self) -> dict:
         today = date.today()
-        note = self.store.daily(today, True)
-        return {"id": note.id, "title": dates.daily_title(today), "short": today.strftime("%d/%m")}
+        return {"id": dates.daily_id(today), "title": dates.daily_title(today), "short": today.strftime("%d/%m")}
 
     def index_html(self, nonce: str) -> str:
         """La pagina con i dati d'avvio già dentro: la prima schermata non aspetta nessuna chiamata."""

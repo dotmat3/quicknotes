@@ -99,7 +99,7 @@ Queste sono scelte mie. Vanno riviste prima di scrivere il codice.
 
 - Senza elenco, una nota vecchia di cui non si ricorda il titolo si trova solo con la ricerca nel testo. La ricerca Ctrl K deve quindi funzionare bene anche senza testo: note recenti, viste, comandi.
 - "Nuovo meeting" non ha più un pulsante nel design: resta Ctrl+N e un comando in Ctrl K.
-- Ogni avvio crea una nota del giorno vuota. È il motivo per cui le sezioni si creano solo quando servono.
+- La nota del giorno parte vuota, e dal 24 dicembre 2026 il suo file nasce solo quando ci si scrive. È il motivo per cui le sezioni si creano solo quando servono.
 
 ## Architettura
 

@@ -28,6 +28,15 @@ def daily_title(d: date) -> str:
     return f"{WEEKDAYS[d.weekday()]} {d.day} {MONTHS_FULL[d.month - 1]}"
 
 
+def daily_id(d: date) -> str:
+    return f"{iso(d)}-giornata"
+
+
+def day_of_daily(note_id: str) -> date | None:
+    """Il giorno di un id come `2026-11-01-giornata`, oppure None se non è la nota di un giorno."""
+    return parse_day(note_id) if note_id[10:] == "-giornata" else None
+
+
 def daily_file_title(d: date) -> str:
     return f"Giornata di {WEEKDAYS[d.weekday()].lower()} {d.strftime('%d/%m/%Y')}"
 
